@@ -598,6 +598,10 @@ private:
 
             // Load header
             auto header = fs.ReadValue<RCT2::ScoresHeader>();
+            header.Var0 = SWAP_IF_BE(header.Var0);
+            header.Var4 = SWAP_IF_BE(header.Var4);
+            header.Var8 = SWAP_IF_BE(header.Var8);
+            header.ScenarioCount = SWAP_IF_BE(header.ScenarioCount);
             for (uint32_t i = 0; i < header.ScenarioCount; i++)
             {
                 // Read legacy entry
@@ -614,7 +618,7 @@ private:
                             notFound = false;
 
                             // Check if legacy highscore is better
-                            if (scBasic.CompanyValue > highscore->company_value)
+                            if (SWAP_IF_BE(scBasic.CompanyValue) > highscore->company_value)
                             {
                                 std::string name = RCT2StringToUTF8(scBasic.CompletedBy, RCT2LanguageId::englishUK);
                                 highscore->name = name;
@@ -688,8 +692,8 @@ private:
                 const ScenarioHighscoreEntry* highscore = _highscores[i];
                 fs.WriteString(highscore->fileName);
                 fs.WriteString(highscore->name);
-                fs.WriteValue(highscore->company_value);
-                fs.WriteValue(highscore->timestamp);
+                fs.WriteValue(SWAP_IF_BE(highscore->company_value));
+                fs.WriteValue(SWAP_IF_BE(highscore->timestamp));
             }
         }
         catch (const std::exception&)

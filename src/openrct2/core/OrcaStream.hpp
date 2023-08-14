@@ -76,6 +76,24 @@ namespace OpenRCT2
         ChunkEntry _currentChunk;
         int16_t _compressionLevel;
 
+        void swapHeader(Header &h)
+        {
+            h.Magic = ByteSwapBE(h.Magic);
+            h.TargetVersion = ByteSwapBE(h.TargetVersion);
+            h.MinVersion = ByteSwapBE(h.MinVersion);
+            h.NumChunks = ByteSwapBE(h.NumChunks);
+            h.UncompressedSize = ByteSwapBE(h.UncompressedSize);
+            h.Compression= ByteSwapBE(h.Compression);
+            h.CompressedSize = ByteSwapBE(h.CompressedSize);
+        }
+
+        void swapChunk(ChunkEntry &c)
+        {
+            c.Id = ByteSwapBE(c.Id);
+            c.Offset = ByteSwapBE(c.Offset);
+            c.Length = ByteSwapBE(c.Length);
+        }
+
     public:
         OrcaStream(IStream& stream, const Mode mode, int16_t compressionLevel = Compression::kNoCompressionLevel)
         {
@@ -85,11 +103,17 @@ namespace OpenRCT2
             if (mode == Mode::reading)
             {
                 _header = _stream->ReadValue<Header>();
+#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+                swapHeader(_header);
+#endif
 
                 _chunks.clear();
                 for (uint32_t i = 0; i < _header.numChunks; i++)
                 {
                     auto entry = _stream->ReadValue<ChunkEntry>();
+#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+                    swapChunk(entry);
+#endif
                     _chunks.push_back(entry);
                 }
 
@@ -190,7 +214,13 @@ namespace OpenRCT2
                 }
 
                 // Write header and chunk table
+#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+                Header headerLE = _header;
+                swapHeader(headerLE);
+                _stream->WriteValue(headerLE);
+#else
                 _stream->WriteValue(_header);
+#endif
                 for (const auto& chunk : _chunks)
                     _stream->WriteValue(chunk);
                 // Write chunk data

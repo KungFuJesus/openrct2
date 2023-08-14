@@ -36,6 +36,14 @@ namespace OpenRCT2::RCT2
 {
     static std::mutex _objectLookupMutex;
 
+    static void swapTD6(TD6Track &td6)
+    {
+        td6.Cost = ByteSwapBE(td6.Cost);
+        td6.RideLength = ByteSwapBE(td6.RideLength);
+        td6.UpkeepCost = ByteSwapBE(td6.UpkeepCost);
+        td6.Flags2 = ByteSwapBE(td6.Flags2);
+    }
+
     /**
      * Class to import RollerCoaster Tycoon 2 track designs (*.TD6).
      */

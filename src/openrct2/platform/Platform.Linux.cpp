@@ -111,7 +111,7 @@ namespace OpenRCT2::Platform
             relative.c_str(),
             "./doc",
             "/usr/share/doc/openrct2",
-            DOCDIR,
+            //DOCDIR,
         };
         for (auto searchLocation : searchLocations)
         {

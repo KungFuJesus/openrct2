@@ -175,6 +175,9 @@ namespace OpenRCT2::RCT1
             IStream* stream, bool isScenario, [[maybe_unused]] bool skipObjectCheck, const u8string& path) override
         {
             _s4 = *ReadAndDecodeS4(stream, isScenario);
+#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+            swaps4();
+#endif
             _s4Path = path;
             _isScenario = isScenario;
             _gameVersion = detectRCT1Version(_s4.GameVersion).version;
@@ -226,10 +229,12 @@ namespace OpenRCT2::RCT1
         bool PopulateIndexEntry(ScenarioIndexEntry* dst) override
         {
             *dst = {};
+            LOG_VERBOSE("In GetDetails...");
 
             SourceDescriptor desc;
             // If no entry is found, this is a custom scenario.
             bool isOfficial = ScenarioSources::TryGetById(_s4.ScenarioSlotIndex, &desc);
+            LOG_VERBOSE("is official = %d", isOfficial);
 
             // Perform an additional name check if this is detected to be a competition scenario
             if (isOfficial && desc.category == Scenario::Category::competitions)
@@ -998,6 +1003,7 @@ namespace OpenRCT2::RCT1
                 dst->mode = static_cast<RideMode>(src->operatingMode);
             }
 
+            /* TODO: Maybe see if something here needs swapping? */
             SetRideColourScheme(dst, src);
 
             // Maintenance
@@ -2726,6 +2732,151 @@ namespace OpenRCT2::RCT1
 
             return kRideTypeNull;
         }
+
+        void swaps4()
+        {
+           _s4.Month = ByteSwapBE(_s4.Month);
+           _s4.Day = ByteSwapBE(_s4.Day);
+           _s4.Ticks = ByteSwapBE(_s4.Ticks);
+           _s4.RandomA = ByteSwapBE(_s4.RandomA);
+           _s4.RandomB = ByteSwapBE(_s4.RandomB);
+
+           _s4.UnkCounter = ByteSwapBE(_s4.UnkCounter);
+           _s4.NextEntityIndex = ByteSwapBE(_s4.NextEntityIndex);
+           _s4.FirstVehicleEntityIndex = ByteSwapBE(_s4.FirstVehicleEntityIndex);
+           _s4.FirstPeepEntityIndex = ByteSwapBE(_s4.FirstPeepEntityIndex);
+           _s4.FirstDuckEntityIndex = ByteSwapBE(_s4.FirstDuckEntityIndex);
+           _s4.FirstLitterEntityIndex = ByteSwapBE(_s4.FirstLitterEntityIndex);
+           _s4.FirstOversizedRideCarEntityIndex = ByteSwapBE(_s4.FirstOversizedRideCarEntityIndex);
+           _s4.EntitiesAvailable = ByteSwapBE(_s4.EntitiesAvailable);
+           _s4.NumVehicleEntities = ByteSwapBE(_s4.NumVehicleEntities);
+           _s4.NumPeepEntities = ByteSwapBE(_s4.NumPeepEntities);
+           _s4.NumDuckEntities = ByteSwapBE(_s4.NumDuckEntities);
+           _s4.NumLitterEntities = ByteSwapBE(_s4.NumLitterEntities);
+           _s4.NumOversizedRideCarEntities = ByteSwapBE(_s4.NumOversizedRideCarEntities);
+           _s4.ParkNameStringIndex = ByteSwapBE(_s4.ParkNameStringIndex);
+           _s4.Unk198830 = ByteSwapBE(_s4.Unk198830);
+           _s4.Cash = ByteSwapBE(_s4.Cash);
+           _s4.Loan = ByteSwapBE(_s4.Loan);
+           _s4.ParkFlags = ByteSwapBE(_s4.ParkFlags);
+           _s4.ParkEntranceFee = ByteSwapBE(_s4.ParkEntranceFee);
+           _s4.ParkEntrance.x = ByteSwapBE(_s4.ParkEntrance.x);
+           _s4.ParkEntrance.y = ByteSwapBE(_s4.ParkEntrance.y);
+           _s4.ParkEntrance.z = ByteSwapBE(_s4.ParkEntrance.z);
+           _s4.Unk198858 = ByteSwapBE(_s4.Unk198858);
+
+           for (auto &rideAvail : _s4.AvailableRides) {
+               rideAvail = ByteSwapBE(rideAvail);
+           }
+
+           for (auto &vehAvail : _s4.AvailableVehicles) {
+               vehAvail = ByteSwapBE(vehAvail);
+           }
+
+           for (auto &rideFeat1 : _s4.RideFeature1) {
+               rideFeat1 = ByteSwapBE(rideFeat1);
+           }
+
+           for (auto &rideFeat2 : _s4.RideFeature2) {
+               rideFeat2 = ByteSwapBE(rideFeat2);
+           }
+
+           _s4.GuestsInPark = ByteSwapBE(_s4.GuestsInPark);
+           _s4.Unk198C9E = ByteSwapBE(_s4.Unk198C9E);
+
+           for (size_t i = 0; i < Limits::ExpenditureTableMonthCount; ++i) {
+               for (size_t j = 0; i < Limits::ExpenditureTypeCount; ++j) {
+                   _s4.Expenditure[i][j] = ByteSwapBE(_s4.Expenditure[i][j]);
+               }
+           }
+           _s4.GuestsInPark2 = ByteSwapBE(_s4.GuestsInPark2);
+           _s4.AvailableBanners = ByteSwapBE(_s4.AvailableBanners);
+           _s4.ParkRating = ByteSwapBE(_s4.ParkRating);
+           _s4.ResearchProgress = ByteSwapBE(_s4.ResearchProgress);
+           _s4.ParkSize = ByteSwapBE(_s4.ParkSize);
+           _s4.GuestGenerationProbability = ByteSwapBE(_s4.GuestGenerationProbability);
+           _s4.TotalRideValueForMoney = ByteSwapBE(_s4.TotalRideValueForMoney);
+           _s4.MaxLoan = ByteSwapBE(_s4.MaxLoan);
+           _s4.GuestInitialCash = ByteSwapBE(_s4.GuestInitialCash);
+           _s4.Unk199552 = ByteSwapBE(_s4.Unk199552);
+           _s4.ScenarioObjectiveCurrency = ByteSwapBE(_s4.ScenarioObjectiveCurrency);
+           _s4.ScenarioObjectiveNumGuests = ByteSwapBE(_s4.ScenarioObjectiveNumGuests);
+
+           for (auto &entry : _s4.CashHistory) {
+               entry = ByteSwapBE(entry);
+           }
+
+           _s4.TotalExpenditure = ByteSwapBE(_s4.TotalExpenditure);
+           _s4.Profit = ByteSwapBE(_s4.Profit);
+
+           for (auto &entry : _s4.WeeklyProfitHistory) {
+               entry = ByteSwapBE(entry);
+           }
+
+           _s4.ParkValue = ByteSwapBE(_s4.ParkValue);
+
+           for (auto &entry : _s4.ParkValueHistory) {
+               entry = ByteSwapBE(entry);
+           }
+
+           _s4.CompletedCompanyValue = ByteSwapBE(_s4.CompletedCompanyValue);
+           _s4.NumAdmissions = ByteSwapBE(_s4.NumAdmissions);
+           _s4.AdmissionTotalIncome = ByteSwapBE(_s4.AdmissionTotalIncome);
+           _s4.CompanyValue = ByteSwapBE(_s4.CompanyValue);
+
+           for (auto &entry : _s4.Awards) {
+               entry.Time = ByteSwapBE(entry.Time);
+               entry.Type = ByteSwapBE(entry.Type);
+           }
+
+           _s4.LandPrice = ByteSwapBE(_s4.LandPrice);
+           _s4.ConstructionRightsPrice = ByteSwapBE(_s4.ConstructionRightsPrice);
+           _s4.Unk199BCC = ByteSwapBE(_s4.Unk199BCC);
+           _s4.Unk199BCE = ByteSwapBE(_s4.Unk199BCE);
+           _s4.Unk199BD0 = ByteSwapBE(_s4.Unk199BD0);
+           _s4.GameVersion = ByteSwapBE(_s4.GameVersion);
+           _s4.ObjectiveCompletionCompanyValue = ByteSwapBE(_s4.ObjectiveCompletionCompanyValue);
+           _s4.FinanceChecksum = ByteSwapBE(_s4.FinanceChecksum);
+           _s4.FinanceChecksum2 = ByteSwapBE(_s4.FinanceChecksum2);
+           _s4.FinanceChecksum3 = ByteSwapBE(_s4.FinanceChecksum3);
+           _s4.NumRides = ByteSwapBE(_s4.NumRides);
+           _s4.CheatDetectionNegNumRides = ByteSwapBE(_s4.CheatDetectionNegNumRides);
+           _s4.CheatDetectionMaxOwnedTiles = ByteSwapBE(_s4.CheatDetectionMaxOwnedTiles);
+           _s4.ScenarioSlotIndexChecksum = ByteSwapBE(_s4.ScenarioSlotIndexChecksum);
+
+           for (auto &entry : _s4.CheatDetectionSV6SC4) {
+               entry = ByteSwapBE(entry);
+           }
+           _s4.Unk199C84 = ByteSwapBE(_s4.Unk199C84);
+           _s4.Unk199C86 = ByteSwapBE(_s4.Unk199C86);
+           _s4.MapSizeUnits = ByteSwapBE(_s4.MapSizeUnits);
+           _s4.MapSizeUnkB = ByteSwapBE(_s4.MapSizeUnkB);
+           _s4.MapSize = ByteSwapBE(_s4.MapSize);
+           _s4.MapSizeMaxXY = ByteSwapBE(_s4.MapSizeMaxXY);
+           _s4.SamePriceThroughout = ByteSwapBE(_s4.SamePriceThroughout);
+           _s4.Unk199C94 = ByteSwapBE(_s4.Unk199C94);
+           _s4.Unk199C9A = ByteSwapBE(_s4.Unk199C9A);
+           _s4.GameTimeCounter = ByteSwapBE(_s4.GameTimeCounter);
+           _s4.UnkGameTimeCounter = ByteSwapBE(_s4.UnkGameTimeCounter);
+           _s4.ViewX = ByteSwapBE(_s4.ViewX);
+           _s4.ViewY = ByteSwapBE(_s4.ViewY);
+
+           for (auto &entry : _s4.MapAnimations) {
+               entry.x = ByteSwapBE(entry.x);
+               entry.y = ByteSwapBE(entry.y);
+           }
+
+           _s4.NumMapAnimations = ByteSwapBE(_s4.NumMapAnimations);
+           _s4.ScrollingTextStep = ByteSwapBE(_s4.ScrollingTextStep);
+           _s4.Unk1CADCA = ByteSwapBE(_s4.Unk1CADCA);
+           _s4.Unk1CADCE = ByteSwapBE(_s4.Unk1CADCE);
+           _s4.NextGuestIndex = ByteSwapBE(_s4.NextGuestIndex);
+           _s4.GameCounter5 = ByteSwapBE(_s4.GameCounter5);
+           _s4.ClimateTimer = ByteSwapBE(_s4.ClimateTimer);
+           _s4.ScenarioSlotIndex = ByteSwapBE(_s4.ScenarioSlotIndex);
+           _s4.ScenarioFlags = ByteSwapBE(_s4.ScenarioFlags);
+           _s4.ExpansionPackChecksum = ByteSwapBE(_s4.ExpansionPackChecksum);
+        }
     };
 
     // Very similar but not the same as S6Importer version (due to peeps)
@@ -2812,8 +2963,8 @@ namespace OpenRCT2::RCT1
 
         dst->vehicle_type = vehicleEntryIndex;
         dst->SubType = ::Vehicle::Type(src->Type);
-        dst->var_44 = src->Var44;
-        dst->remaining_distance = src->RemainingDistance;
+        dst->var_44 = SWAP_IF_BE(src->Var44);
+        dst->remaining_distance = SWAP_IF_BE(src->RemainingDistance);
 
         // Properties from vehicle entry
         dst->spriteData.width = src->SpriteWidth;
@@ -2823,17 +2974,17 @@ namespace OpenRCT2::RCT1
 
         dst->spriteData.spriteRect = ScreenRect(src->SpriteLeft, src->SpriteTop, src->SpriteRight, src->SpriteBottom);
 
-        dst->mass = src->Mass;
+        dst->mass = SWAP_IF_BE(src->Mass);
         dst->num_seats = src->NumSeats;
         dst->speed = src->Speed;
         dst->powered_acceleration = src->PoweredAcceleration;
         dst->brake_speed = src->BrakeSpeed;
 
-        dst->velocity = src->Velocity;
-        dst->acceleration = src->Acceleration;
+        dst->velocity = SWAP_IF_BE(src->Velocity);
+        dst->acceleration = SWAP_IF_BE(src->Acceleration);
         dst->SwingSprite = src->SwingSprite;
-        dst->SwingPosition = src->SwingPosition;
-        dst->SwingSpeed = src->SwingSpeed;
+        dst->SwingPosition = SWAP_IF_BE(src->SwingPosition);
+        dst->SwingSpeed = SWAP_IF_BE(src->SwingSpeed);
         dst->restraints_position = src->RestraintsPosition;
         dst->spin_sprite = src->SpinSprite;
         dst->dopplerShift = src->SoundVectorFactor;
@@ -2844,7 +2995,7 @@ namespace OpenRCT2::RCT1
         dst->var_C0 = src->VarC0;
         dst->CollisionDetectionTimer = src->CollisionDetectionTimer;
         dst->animation_frame = src->AnimationFrame;
-        dst->animationState = src->AnimationState;
+        dst->animationState = SWAP_IF_BE(src->AnimationState);
         dst->NumLaps = src->NumLaps;
         dst->var_D3 = src->VarD3;
         dst->scream_sound_id = Audio::SoundId::null;
@@ -2856,14 +3007,14 @@ namespace OpenRCT2::RCT1
         dst->seat_rotation = kDefaultSeatRotation;
 
         // Vehicle links (indexes converted later)
-        dst->prev_vehicle_on_ride = EntityId::FromUnderlying(src->PrevVehicleOnRide);
-        dst->next_vehicle_on_ride = EntityId::FromUnderlying(src->NextVehicleOnRide);
-        dst->next_vehicle_on_train = EntityId::FromUnderlying(src->NextVehicleOnTrain);
+        dst->prev_vehicle_on_ride = EntityId::FromUnderlying(SWAP_IF_BE(src->PrevVehicleOnRide));
+        dst->next_vehicle_on_ride = EntityId::FromUnderlying(SWAP_IF_BE(src->NextVehicleOnRide));
+        dst->next_vehicle_on_train = EntityId::FromUnderlying(SWAP_IF_BE(src->NextVehicleOnTrain));
 
         // Guests (indexes converted later)
         for (int i = 0; i < 32; i++)
         {
-            const auto spriteIndex = EntityId::FromUnderlying(src->Peep[i]);
+            const auto spriteIndex = EntityId::FromUnderlying(SWAP_IF_BE(src->Peep[i]));
             dst->peep[i] = spriteIndex;
             if (!spriteIndex.IsNull())
             {
@@ -3095,7 +3246,7 @@ namespace OpenRCT2::RCT1
         auto* dst = gameState.entities.createEntityAt<ExplosionCloud>(EntityId::FromUnderlying(srcBase.EntityIndex));
         auto* src = static_cast<const RCT12EntityParticle*>(&srcBase);
         ImportEntityCommonProperties(dst, src);
-        dst->frame = src->Frame;
+        dst->frame = SWAP_IF_BE(src->Frame);
     }
 
     template<>
@@ -3104,7 +3255,7 @@ namespace OpenRCT2::RCT1
         auto* dst = gameState.entities.createEntityAt<ExplosionFlare>(EntityId::FromUnderlying(srcBase.EntityIndex));
         auto* src = static_cast<const RCT12EntityParticle*>(&srcBase);
         ImportEntityCommonProperties(dst, src);
-        dst->frame = src->Frame;
+        dst->frame = SWAP_IF_BE(src->Frame);
     }
 
     template<>
@@ -3113,7 +3264,7 @@ namespace OpenRCT2::RCT1
         auto* dst = gameState.entities.createEntityAt<CrashSplashParticle>(EntityId::FromUnderlying(srcBase.EntityIndex));
         auto* src = static_cast<const RCT12EntityParticle*>(&srcBase);
         ImportEntityCommonProperties(dst, src);
-        dst->frame = src->Frame;
+        dst->frame = SWAP_IF_BE(src->Frame);
     }
 
     template<>

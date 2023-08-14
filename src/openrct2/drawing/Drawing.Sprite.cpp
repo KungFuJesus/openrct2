@@ -628,7 +628,7 @@ static bool GfxLoadOpenRCT2Gx(std::string filename, Gx& target, size_t expectedN
         }
         return true;
     }
-    catch (const std::exception&)
+    catch (const std::exception& ex)
     {
         target.elements.clear();
         target.elements.shrink_to_fit();

@@ -73,6 +73,106 @@ namespace OpenRCT2::RCT2
 {
 #define DECRYPT_MONEY(money) (static_cast<money32>(Numerics::rol32((money) ^ 0xF4EC9621, 13)))
 
+    void swapS6Hdr(S6Header &hdr)
+    {
+        hdr.NumPackedObjects = ByteSwapBE(hdr.NumPackedObjects); 
+        hdr.Version = ByteSwapBE(hdr.Version);
+        hdr.MagicNumber = ByteSwapBE(hdr.MagicNumber);
+    }
+
+    void swapS6Info(S6Info &info)
+    {
+        info.ObjectiveArg2 = ByteSwapBE(info.ObjectiveArg2);
+        info.ObjectiveArg3 = ByteSwapBE(info.ObjectiveArg3);
+    }
+
+    void swapS6(S6Data &s6)
+    {
+
+        s6.ElapsedMonths = ByteSwapBE(s6.ElapsedMonths);
+        s6.CurrentDay = ByteSwapBE(s6.CurrentDay);
+        s6.ScenarioTicks = ByteSwapBE(s6.ScenarioTicks);
+        s6.ScenarioSrand0 = ByteSwapBE(s6.ScenarioSrand0);
+        s6.ScenarioSrand1 = ByteSwapBE(s6.ScenarioSrand1);
+        s6.NextFreeTileElementPointerIndex = ByteSwapBE(s6.NextFreeTileElementPointerIndex);
+        s6.ParkNameArgs = ByteSwapBE(s6.ParkNameArgs);
+        s6.InitialCash = ByteSwapBE(s6.InitialCash);
+        s6.CurrentLoan = ByteSwapBE(s6.CurrentLoan);
+        s6.ParkFlags = ByteSwapBE(s6.ParkFlags);
+        s6.ParkEntranceFee = ByteSwapBE(s6.ParkEntranceFee);
+        s6.RCT1ParkEntranceX = ByteSwapBE(s6.RCT1ParkEntranceX);
+        s6.RCT1ParkEntranceY = ByteSwapBE(s6.RCT1ParkEntranceY);
+
+        for (size_t i = 0; i < 128; ++i) {
+            s6.ResearchedTrackTypesA[i] = ByteSwapBE(s6.ResearchedTrackTypesA[i]);
+            s6.ResearchedTrackTypesB[i] = ByteSwapBE(s6.ResearchedTrackTypesB[i]);
+        }
+
+        /* TODO: Maybe not necessary? */
+        for (size_t i = 0; i < Limits::MaxResearchedRideTypeQuads; ++i) {
+            s6.ResearchedRideTypes[i] = ByteSwapBE(s6.ResearchedRideTypes[i]);
+        }
+        for (size_t i = 0; i < Limits::MaxResearchedRideEntryQuads; ++i) {
+            s6.ResearchedRideEntries[i] = ByteSwapBE(s6.ResearchedRideEntries[i]);
+        }
+
+        s6.GuestsInPark = ByteSwapBE(s6.GuestsInPark);
+        s6.GuestsHeadingForPark = ByteSwapBE(s6.GuestsHeadingForPark);
+        s6.LastGuestsInPark = ByteSwapBE(s6.LastGuestsInPark);
+        s6.ParkRating = ByteSwapBE(s6.ParkRating);
+        s6.LastResearchedItemSubject = ByteSwapBE(s6.LastResearchedItemSubject);
+        s6.NextResearchItem = ByteSwapBE(s6.NextResearchItem);
+        s6.ResearchProgress = ByteSwapBE(s6.ResearchProgress);
+        s6.ParkSize = ByteSwapBE(s6.ParkSize);
+        s6.GuestGenerationProbability = ByteSwapBE(s6.GuestGenerationProbability);
+        s6.TotalRideValueForMoney = ByteSwapBE(s6.TotalRideValueForMoney);
+        s6.MaximumLoan = ByteSwapBE(s6.MaximumLoan);
+        s6.GuestInitialCash = ByteSwapBE(s6.GuestInitialCash);
+        s6.ObjectiveCurrency = ByteSwapBE(s6.ObjectiveCurrency);
+        s6.ObjectiveGuests = ByteSwapBE(s6.ObjectiveGuests);
+        s6.CurrentExpenditure = ByteSwapBE(s6.CurrentExpenditure);
+        s6.CurrentProfit = ByteSwapBE(s6.CurrentProfit);
+        s6.WeeklyProfitAverageDividend = ByteSwapBE(s6.WeeklyProfitAverageDividend);
+        s6.WeeklyProfitAverageDivisor = ByteSwapBE(s6.WeeklyProfitAverageDivisor);
+        s6.ParkValue = ByteSwapBE(s6.ParkValue);
+        s6.CompletedCompanyValue = ByteSwapBE(s6.CompletedCompanyValue);
+        s6.TotalAdmissions = ByteSwapBE(s6.TotalAdmissions);
+        s6.IncomeFromAdmissions = ByteSwapBE(s6.IncomeFromAdmissions);
+        s6.CompanyValue = ByteSwapBE(s6.CompanyValue);
+        s6.LandPrice = ByteSwapBE(s6.LandPrice);
+        s6.ConstructionRightsPrice = ByteSwapBE(s6.ConstructionRightsPrice);
+        s6.Word01358774 = ByteSwapBE(s6.Word01358774);
+        s6.CDKey = ByteSwapBE(s6.CDKey);
+        s6.GameVersionNumber = ByteSwapBE(s6.GameVersionNumber);
+        s6.CompletedCompanyValueRecord = ByteSwapBE(s6.CompletedCompanyValueRecord);
+        s6.LoanHash = ByteSwapBE(s6.LoanHash);
+        s6.RideCount = ByteSwapBE(s6.RideCount);
+        s6.HistoricalProfit = ByteSwapBE(s6.HistoricalProfit);
+        s6.Cash = ByteSwapBE(s6.Cash);
+        s6.ParkRatingCasualtyPenalty = ByteSwapBE(s6.ParkRatingCasualtyPenalty);
+        s6.MapSizeUnits = ByteSwapBE(s6.MapSizeUnits);
+        s6.MapSizeMinus2 = ByteSwapBE(s6.MapSizeMinus2);
+        s6.MapSize = ByteSwapBE(s6.MapSize);
+        s6.MapMaxXy = ByteSwapBE(s6.MapMaxXy);
+        s6.SamePriceThroughout = ByteSwapBE(s6.SamePriceThroughout);
+        s6.SuggestedMaxGuests = ByteSwapBE(s6.SuggestedMaxGuests);
+        s6.ParkRatingWarningDays = ByteSwapBE(s6.ParkRatingWarningDays);
+        s6.MapBaseZ = ByteSwapBE(s6.MapBaseZ);
+        s6.SamePriceThroughoutExtended = ByteSwapBE(s6.SamePriceThroughoutExtended);
+        s6.GameTicks1 = ByteSwapBE(s6.GameTicks1);
+        s6.SavedAge = ByteSwapBE(s6.SavedAge);
+        s6.SavedViewX = ByteSwapBE(s6.SavedViewX);
+        s6.SavedViewY = ByteSwapBE(s6.SavedViewY);
+        s6.NumMapAnimations = ByteSwapBE(s6.NumMapAnimations);
+        s6.NextGuestIndex = ByteSwapBE(s6.NextGuestIndex);
+        s6.GrassAndSceneryTilepos = ByteSwapBE(s6.GrassAndSceneryTilepos);
+        s6.ClimateUpdateTimer = ByteSwapBE(s6.ClimateUpdateTimer);
+        s6.RCT1ScenarioSlotIndex = ByteSwapBE(s6.RCT1ScenarioSlotIndex);
+        s6.RCT1ScenarioFlags = ByteSwapBE(s6.RCT1ScenarioFlags);
+        s6.WidePathTileLoopX = ByteSwapBE(s6.WidePathTileLoopX);
+        s6.WidePathTileLoopY = ByteSwapBE(s6.WidePathTileLoopY);
+    }
+
     /**
      * Class to import RollerCoaster Tycoon 2 scenarios (*.SC6) and saved games (*.SV6).
      */
@@ -143,6 +243,9 @@ namespace OpenRCT2::RCT2
         {
             auto chunkReader = SawyerChunkReader(stream);
             chunkReader.ReadChunk(&_s6.Header, sizeof(_s6.Header));
+#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+            swapS6Hdr(_s6.Header);
+#endif
 
             LOG_VERBOSE("saved game classic_flag = 0x%02x", _s6.Header.ClassicFlag);
             if (isScenario)
@@ -210,12 +313,14 @@ namespace OpenRCT2::RCT2
             else
             {
                 chunkReader.ReadChunk(&_s6.ElapsedMonths, 16);
-                chunkReader.ReadChunk(&_s6.TileElements, sizeof(_s6.TileElements));
                 ReadChunk6(chunkReader, 488816);
             }
 
             _isScenario = isScenario;
             _s6Path = path;
+#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+            swapS6(_s6);
+#endif
 
             return ParkLoadResult(GetRequiredObjects());
         }
@@ -234,6 +339,14 @@ namespace OpenRCT2::RCT2
             stream.Read(&_s6.NextFreeTileElementPointerIndex, preEntitiesSize);
             stream.Read(&_s6.Entities, entitiesSize);
             stream.Read(&_s6.EntityListsHead, postEntitiesSize);
+
+            /* The entities themselves require parsing their types to know which
+             * bytes to swap */
+            for (size_t i = 0 ; i < (size_t)EntityListId::Count; ++i) {
+                _s6.EntityListsHead[i] = SWAP_IF_BE(_s6.EntityListsHead[i]);
+                _s6.EntityListsCount[i] = SWAP_IF_BE(_s6.EntityListsCount[i]);
+            }
+
         }
 
         bool PopulateIndexEntry(ScenarioIndexEntry* dst) override
@@ -537,9 +650,9 @@ namespace OpenRCT2::RCT2
                 if (_s6.ParkEntranceX[i] != kLocationNull)
                 {
                     CoordsXYZD entrance;
-                    entrance.x = _s6.ParkEntranceX[i];
-                    entrance.y = _s6.ParkEntranceY[i];
-                    entrance.z = _s6.ParkEntranceZ[i];
+                    entrance.x = SWAP_IF_BE(_s6.ParkEntranceX[i]);
+                    entrance.y = SWAP_IF_BE(_s6.ParkEntranceY[i]);
+                    entrance.z = SWAP_IF_BE(_s6.ParkEntranceZ[i]);
                     entrance.direction = _s6.ParkEntranceDirection[i];
                     park.entrances.push_back(entrance);
                 }
@@ -1063,8 +1176,12 @@ namespace OpenRCT2::RCT2
             auto& rideRatingStates = gameState.rideRatingUpdateStates;
             auto& dst = rideRatingStates[0];
             dst = {};
-            dst.Proximity = { src.ProximityX, src.ProximityY, src.ProximityZ };
-            dst.ProximityStart = { src.ProximityStartX, src.ProximityStartY, src.ProximityStartZ };
+            dst.Proximity = { SWAP_IF_BE(src.ProximityX),
+                              SWAP_IF_BE(src.ProximityY),
+                              SWAP_IF_BE(src.ProximityZ) };
+            dst.ProximityStart = { SWAP_IF_BE(src.ProximityStartX),
+                                   SWAP_IF_BE(src.ProximityStartY),
+                                   SWAP_IF_BE(src.ProximityStartZ) };
             dst.CurrentRide = RCT12RideIdToOpenRCT2RideId(src.CurrentRide);
             dst.State = src.State;
             if (src.CurrentRide < Limits::kMaxRidesInPark && _s6.Rides[src.CurrentRide].type < std::size(kRideTypeDescriptors))
@@ -1077,14 +1194,14 @@ namespace OpenRCT2::RCT2
                 dst.ProximityTrackType = TrackElemType::none;
             }
             dst.ProximityBaseHeight = src.ProximityBaseHeight;
-            dst.ProximityTotal = src.ProximityTotal;
+            dst.ProximityTotal = SWAP_IF_BE(src.ProximityTotal);
             for (size_t i = 0; i < std::size(src.ProximityScores); i++)
             {
-                dst.ProximityScores[i] = src.ProximityScores[i];
+                dst.ProximityScores[i] = SWAP_IF_BE(src.ProximityScores[i]);
             }
-            dst.AmountOfBrakes = src.NumBrakes;
-            dst.AmountOfReversers = src.NumReversers;
-            dst.StationFlags = src.StationFlags;
+            dst.AmountOfBrakes = SWAP_IF_BE(src.NumBrakes);
+            dst.AmountOfReversers = SWAP_IF_BE(src.NumReversers);
+            dst.StationFlags = SWAP_IF_BE(src.StationFlags);
         }
 
         void ImportRideMeasurements()
@@ -1216,7 +1333,8 @@ namespace OpenRCT2::RCT2
             {
                 if (_s6.PeepSpawns[i].x != kRCT12PeepSpawnUndefined)
                 {
-                    PeepSpawn spawn = { _s6.PeepSpawns[i].x, _s6.PeepSpawns[i].y, _s6.PeepSpawns[i].z * 16,
+                    PeepSpawn spawn = { SWAP_IF_BE(_s6.PeepSpawns[i].x),
+                                        SWAP_IF_BE(_s6.PeepSpawns[i].y), _s6.PeepSpawns[i].z * 16,
                                         _s6.PeepSpawns[i].direction };
                     gameState.peepSpawns.push_back(spawn);
                 }
@@ -1647,7 +1765,7 @@ namespace OpenRCT2::RCT2
                 // Loop over the bits of the uint32_t
                 for (int32_t j = 0; j < 32; j++)
                 {
-                    int8_t bit = (_s6.PatrolAreas[peepOffset + i] >> j) & 1;
+                    int8_t bit = (SWAP_IF_BE(_s6.PatrolAreas[peepOffset + i]) >> j) & 1;
                     if (bit == 0)
                     {
                         // No patrol for this area
@@ -2052,8 +2170,8 @@ namespace OpenRCT2::RCT2
         dst->flags.holder = src->UpdateFlags;
         dst->SwingSprite = src->SwingSprite;
         dst->current_station = StationIndex::FromUnderlying(src->CurrentStation);
-        dst->current_time = src->CurrentTime;
-        dst->crash_z = src->CrashZ;
+        dst->current_time = SWAP_IF_BE(src->CurrentTime);
+        dst->crash_z = SWAP_IF_BE(src->CrashZ);
 
         ::Vehicle::Status statusSrc = ::Vehicle::Status::movingToEndOfStation;
         if (src->Status <= static_cast<uint8_t>(::Vehicle::Status::stoppedByBlockBrakes))
@@ -2065,15 +2183,15 @@ namespace OpenRCT2::RCT2
         dst->sub_state = src->SubState;
         for (size_t i = 0; i < std::size(src->Peep); i++)
         {
-            dst->peep[i] = EntityId::FromUnderlying(src->Peep[i]);
+            dst->peep[i] = EntityId::FromUnderlying(SWAP_IF_BE(src->Peep[i]));
             dst->peep_tshirt_colours[i] = src->PeepTshirtColours[i];
         }
         dst->num_seats = src->NumSeats;
         dst->num_peeps = src->NumPeeps;
         dst->next_free_seat = src->NextFreeSeat;
         dst->restraints_position = src->RestraintsPosition;
-        dst->crash_x = src->CrashX;
-        dst->sound2_flags = src->Sound2Flags;
+        dst->crash_x = SWAP_IF_BE(src->CrashX);
+        dst->sound2_flags = SWAP_IF_BE(src->Sound2Flags);
         dst->spin_sprite = src->SpinSprite;
         dst->sound1_id = static_cast<Audio::SoundId>(src->Sound1Id);
         dst->sound1_volume = src->Sound1Volume;
@@ -2090,7 +2208,7 @@ namespace OpenRCT2::RCT2
         dst->TrackSubposition = VehicleTrackSubposition{ src->TrackSubposition };
         dst->NumLaps = src->NumLaps;
         dst->brake_speed = src->BrakeSpeed;
-        dst->lost_time_out = src->LostTimeOut;
+        dst->lost_time_out = SWAP_IF_BE(src->LostTimeOut);
         dst->vertical_drop_countdown = src->VerticalDropCountdown;
         dst->var_D3 = src->VarD3;
         dst->mini_golf_current_animation = MiniGolfAnimation(src->MiniGolfCurrentAnimation);
