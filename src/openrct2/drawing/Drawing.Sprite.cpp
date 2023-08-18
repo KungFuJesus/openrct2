@@ -734,9 +734,9 @@ std::optional<Gx> GfxLoadGx(const std::vector<uint8_t>& buffer)
 
         return std::make_optional(std::move(gx));
     }
-    catch (const std::exception&)
+    catch (const std::exception &ex)
     {
-        LOG_VERBOSE("Unable to load Gx graphics");
+        LOG_VERBOSE("Unable to load Gx graphics: %s", ex.what());
     }
     return std::nullopt;
 }
