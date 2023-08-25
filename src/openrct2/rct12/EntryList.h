@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <string_view>
 #include <vector>
+#include <stdint.h>
 
 namespace OpenRCT2
 {

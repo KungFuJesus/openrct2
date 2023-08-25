@@ -23,6 +23,7 @@
 #include "../core/MemoryStream.h"
 #include "../core/Path.hpp"
 #include "../core/String.hpp"
+#include "../core/Endianness.h"
 #include "../core/Zip.h"
 #include "../sawyer_coding/SawyerChunkReader.h"
 #include "AudioObject.h"
