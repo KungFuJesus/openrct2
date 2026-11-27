@@ -10,7 +10,9 @@
 #include "RCT1File.h"
 
 #include "../core/Numerics.hpp"
+#include "../core/Endianness.h"
 
+#include <cstring>
 #include <stdexcept>
 
 namespace OpenRCT2::RCT1
@@ -24,7 +26,9 @@ namespace OpenRCT2::RCT1
 
         // Currently can't detect TD4, as the checksum is the same as SC4 (need alternative method)
 
-        uint32_t checksum = *(reinterpret_cast<const uint32_t*>(&src[length - 4]));
+        uint32_t checksum;
+        std::memcpy(&checksum, &src[length - 4], sizeof(checksum));
+        checksum = SWAP_IF_BE(checksum);
         uint32_t actualChecksum = 0;
         for (size_t i = 0; i < length - 4; i++)
         {

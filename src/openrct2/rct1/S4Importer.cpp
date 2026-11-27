@@ -14,6 +14,7 @@
 #include "../ParkImporter.h"
 #include "../audio/Audio.h"
 #include "../core/BitSet.hpp"
+#include "../core/Endianness.h"
 #include "../core/Console.hpp"
 #include "../core/FileStream.h"
 #include "../core/Guard.hpp"
@@ -175,7 +176,7 @@ namespace OpenRCT2::RCT1
             IStream* stream, bool isScenario, [[maybe_unused]] bool skipObjectCheck, const u8string& path) override
         {
             _s4 = *ReadAndDecodeS4(stream, isScenario);
-#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+#if RCT2_IS_BIG_ENDIAN
             swaps4();
 #endif
             _s4Path = path;
@@ -229,12 +230,10 @@ namespace OpenRCT2::RCT1
         bool PopulateIndexEntry(ScenarioIndexEntry* dst) override
         {
             *dst = {};
-            LOG_VERBOSE("In GetDetails...");
 
             SourceDescriptor desc;
             // If no entry is found, this is a custom scenario.
             bool isOfficial = ScenarioSources::TryGetById(_s4.ScenarioSlotIndex, &desc);
-            LOG_VERBOSE("is official = %d", isOfficial);
 
             // Perform an additional name check if this is detected to be a competition scenario
             if (isOfficial && desc.category == Scenario::Category::competitions)
@@ -2758,7 +2757,7 @@ namespace OpenRCT2::RCT1
            _s4.Unk198830 = ByteSwapBE(_s4.Unk198830);
            _s4.Cash = ByteSwapBE(_s4.Cash);
            _s4.Loan = ByteSwapBE(_s4.Loan);
-           _s4.ParkFlags = ByteSwapBE(_s4.ParkFlags);
+           _s4.parkFlags.holder = ByteSwapBE(_s4.parkFlags.holder);
            _s4.ParkEntranceFee = ByteSwapBE(_s4.ParkEntranceFee);
            _s4.ParkEntrance.x = ByteSwapBE(_s4.ParkEntrance.x);
            _s4.ParkEntrance.y = ByteSwapBE(_s4.ParkEntrance.y);
@@ -2784,8 +2783,8 @@ namespace OpenRCT2::RCT1
            _s4.GuestsInPark = ByteSwapBE(_s4.GuestsInPark);
            _s4.Unk198C9E = ByteSwapBE(_s4.Unk198C9E);
 
-           for (size_t i = 0; i < Limits::ExpenditureTableMonthCount; ++i) {
-               for (size_t j = 0; i < Limits::ExpenditureTypeCount; ++j) {
+           for (size_t i = 0; i < Limits::kExpenditureTableMonthCount; ++i) {
+               for (size_t j = 0; j < Limits::kExpenditureTypeCount; ++j) {
                    _s4.Expenditure[i][j] = ByteSwapBE(_s4.Expenditure[i][j]);
                }
            }
@@ -2872,7 +2871,7 @@ namespace OpenRCT2::RCT1
            _s4.Unk1CADCE = ByteSwapBE(_s4.Unk1CADCE);
            _s4.NextGuestIndex = ByteSwapBE(_s4.NextGuestIndex);
            _s4.GameCounter5 = ByteSwapBE(_s4.GameCounter5);
-           _s4.ClimateTimer = ByteSwapBE(_s4.ClimateTimer);
+           _s4.WeatherUpdateTimer = ByteSwapBE(_s4.WeatherUpdateTimer);
            _s4.ScenarioSlotIndex = ByteSwapBE(_s4.ScenarioSlotIndex);
            _s4.ScenarioFlags = ByteSwapBE(_s4.ScenarioFlags);
            _s4.ExpansionPackChecksum = ByteSwapBE(_s4.ExpansionPackChecksum);

@@ -32,6 +32,8 @@ namespace OpenRCT2
         GetStringTable().Read(context, stream, ObjectStringID::name);
 
         RCTObjectEntry sgEntry = stream->ReadValue<RCTObjectEntry>();
+        sgEntry.flags = SWAP_IF_BE(sgEntry.flags);
+        sgEntry.checksum = SWAP_IF_BE(sgEntry.checksum);
         SetPrimarySceneryGroup(ObjectEntryDescriptor(sgEntry));
 
         GetImageTable().Read(context, stream);

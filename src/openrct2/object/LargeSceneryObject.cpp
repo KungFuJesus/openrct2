@@ -12,6 +12,7 @@
 #include "../core/Guard.hpp"
 #include "../core/IStream.hpp"
 #include "../core/Json.hpp"
+#include "../core/Endianness.h"
 #include "../drawing/Drawing.h"
 #include "../drawing/ScrollingText.h"
 #include "../interface/Cursors.h"
@@ -65,6 +66,8 @@ namespace OpenRCT2
         GetStringTable().Read(context, stream, ObjectStringID::name);
 
         RCTObjectEntry sgEntry = stream->ReadValue<RCTObjectEntry>();
+        sgEntry.flags = SWAP_IF_BE(sgEntry.flags);
+        sgEntry.checksum = SWAP_IF_BE(sgEntry.checksum);
         SetPrimarySceneryGroup(ObjectEntryDescriptor(sgEntry));
 
         if (_legacyType.flags.has(LargeSceneryFlag::is3DText))

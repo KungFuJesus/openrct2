@@ -9,7 +9,9 @@
 
 #include "SawyerCoding.h"
 
+#include "../core/Endianness.h"
 #include "../core/Numerics.hpp"
+#include "../core/Endianness.h"
 #include "SawyerChunk.h"
 
 #include <cassert>
@@ -22,6 +24,13 @@ namespace OpenRCT2::SawyerCoding
 {
     static size_t DecodeChunkRLE(const uint8_t* src_buffer, uint8_t* dst_buffer, size_t length);
     static size_t DecodeChunkRLEWithSize(const uint8_t* src_buffer, uint8_t* dst_buffer, size_t length, size_t dstSize);
+
+    static void WriteChunkHeader(uint8_t* dst, const ChunkHeader& header)
+    {
+        auto encodedHeader = header;
+        encodedHeader.length = SWAP_IF_BE(encodedHeader.length);
+        std::memcpy(dst, &encodedHeader, sizeof(encodedHeader));
+    }
 
     uint32_t CalculateChecksum(const uint8_t* buffer, size_t length)
     {
@@ -42,7 +51,7 @@ namespace OpenRCT2::SawyerCoding
         switch (chunkHeader.encoding)
         {
             case ChunkEncoding::none:
-                std::memcpy(dst_file, &chunkHeader, sizeof(ChunkHeader));
+                WriteChunkHeader(dst_file, chunkHeader);
                 dst_file += sizeof(ChunkHeader);
                 std::memcpy(dst_file, buffer, chunkHeader.length);
                 // fwrite(&chunkHeader, sizeof(ChunkHeader), 1, file);
@@ -52,7 +61,7 @@ namespace OpenRCT2::SawyerCoding
             {
                 auto encode_buffer = std::make_unique<uint8_t[]>(0x600000);
                 chunkHeader.length = static_cast<uint32_t>(EncodeChunkRLE(buffer, encode_buffer.get(), chunkHeader.length));
-                std::memcpy(dst_file, &chunkHeader, sizeof(ChunkHeader));
+                WriteChunkHeader(dst_file, chunkHeader);
                 dst_file += sizeof(ChunkHeader);
                 std::memcpy(dst_file, encode_buffer.get(), chunkHeader.length);
             }
@@ -64,7 +73,7 @@ namespace OpenRCT2::SawyerCoding
                 chunkHeader.length = static_cast<uint32_t>(EncodeChunkRepeat(buffer, encode_buffer.get(), chunkHeader.length));
                 chunkHeader.length = static_cast<uint32_t>(
                     EncodeChunkRLE(encode_buffer.get(), encode_buffer2.get(), chunkHeader.length));
-                std::memcpy(dst_file, &chunkHeader, sizeof(ChunkHeader));
+                WriteChunkHeader(dst_file, chunkHeader);
                 dst_file += sizeof(ChunkHeader);
                 std::memcpy(dst_file, encode_buffer2.get(), chunkHeader.length);
             }
@@ -74,7 +83,7 @@ namespace OpenRCT2::SawyerCoding
                 auto encode_buffer = std::make_unique<uint8_t[]>(chunkHeader.length);
                 std::memcpy(encode_buffer.get(), buffer, chunkHeader.length);
                 EncodeChunkRotate(encode_buffer.get(), chunkHeader.length);
-                std::memcpy(dst_file, &chunkHeader, sizeof(ChunkHeader));
+                WriteChunkHeader(dst_file, chunkHeader);
                 dst_file += sizeof(ChunkHeader);
                 std::memcpy(dst_file, encode_buffer.get(), chunkHeader.length);
             }
@@ -118,7 +127,8 @@ namespace OpenRCT2::SawyerCoding
 
         // Append checksum
         uint32_t checksum = CalculateChecksum(dst, encodedLength);
-        *(reinterpret_cast<uint32_t*>(&dst[encodedLength])) = checksum;
+        checksum = SWAP_IF_BE(checksum);
+        std::memcpy(&dst[encodedLength], &checksum, sizeof(checksum));
 
         return encodedLength + 4;
     }
@@ -141,7 +151,8 @@ namespace OpenRCT2::SawyerCoding
         }
         checksum -= 0x1D4C1;
 
-        *(reinterpret_cast<uint32_t*>(&dst[output_length])) = checksum;
+        checksum = SWAP_IF_BE(checksum);
+        std::memcpy(&dst[output_length], &checksum, sizeof(checksum));
         output_length += 4;
         return output_length;
     }
@@ -152,7 +163,9 @@ namespace OpenRCT2::SawyerCoding
         if (length < 4)
             return 0;
 
-        uint32_t file_checksum = *(reinterpret_cast<const uint32_t*>(&src[length - 4]));
+        uint32_t file_checksum;
+        std::memcpy(&file_checksum, &src[length - 4], sizeof(file_checksum));
+        file_checksum = SWAP_IF_BE(file_checksum);
 
         uint32_t checksum = 0;
         for (size_t i = 0; i < length - 4; i++)

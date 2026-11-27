@@ -73,20 +73,20 @@ namespace OpenRCT2::RCT2
 {
 #define DECRYPT_MONEY(money) (static_cast<money32>(Numerics::rol32((money) ^ 0xF4EC9621, 13)))
 
-    void swapS6Hdr(S6Header &hdr)
+    static void swapS6Hdr(S6Header &hdr)
     {
-        hdr.NumPackedObjects = ByteSwapBE(hdr.NumPackedObjects); 
+        hdr.NumPackedObjects = ByteSwapBE(hdr.NumPackedObjects);
         hdr.Version = ByteSwapBE(hdr.Version);
         hdr.MagicNumber = ByteSwapBE(hdr.MagicNumber);
     }
 
-    void swapS6Info(S6Info &info)
+    static void swapS6Info(S6Info &info)
     {
         info.ObjectiveArg2 = ByteSwapBE(info.ObjectiveArg2);
         info.ObjectiveArg3 = ByteSwapBE(info.ObjectiveArg3);
     }
 
-    void swapS6(S6Data &s6)
+    static void swapS6(S6Data &s6)
     {
 
         s6.ElapsedMonths = ByteSwapBE(s6.ElapsedMonths);
@@ -109,10 +109,10 @@ namespace OpenRCT2::RCT2
         }
 
         /* TODO: Maybe not necessary? */
-        for (size_t i = 0; i < Limits::MaxResearchedRideTypeQuads; ++i) {
+        for (size_t i = 0; i < Limits::kMaxResearchedRideTypeQuads; ++i) {
             s6.ResearchedRideTypes[i] = ByteSwapBE(s6.ResearchedRideTypes[i]);
         }
-        for (size_t i = 0; i < Limits::MaxResearchedRideEntryQuads; ++i) {
+        for (size_t i = 0; i < Limits::kMaxResearchedRideEntryQuads; ++i) {
             s6.ResearchedRideEntries[i] = ByteSwapBE(s6.ResearchedRideEntries[i]);
         }
 
@@ -166,7 +166,7 @@ namespace OpenRCT2::RCT2
         s6.NumMapAnimations = ByteSwapBE(s6.NumMapAnimations);
         s6.NextGuestIndex = ByteSwapBE(s6.NextGuestIndex);
         s6.GrassAndSceneryTilepos = ByteSwapBE(s6.GrassAndSceneryTilepos);
-        s6.ClimateUpdateTimer = ByteSwapBE(s6.ClimateUpdateTimer);
+        s6.WeatherUpdateTimer = ByteSwapBE(s6.WeatherUpdateTimer);
         s6.RCT1ScenarioSlotIndex = ByteSwapBE(s6.RCT1ScenarioSlotIndex);
         s6.RCT1ScenarioFlags = ByteSwapBE(s6.RCT1ScenarioFlags);
         s6.WidePathTileLoopX = ByteSwapBE(s6.WidePathTileLoopX);
@@ -243,7 +243,7 @@ namespace OpenRCT2::RCT2
         {
             auto chunkReader = SawyerChunkReader(stream);
             chunkReader.ReadChunk(&_s6.Header, sizeof(_s6.Header));
-#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+#if RCT2_IS_BIG_ENDIAN
             swapS6Hdr(_s6.Header);
 #endif
 
@@ -255,6 +255,9 @@ namespace OpenRCT2::RCT2
                     throw std::runtime_error("Park is not a scenario.");
                 }
                 chunkReader.ReadChunk(&_s6.Info, sizeof(_s6.Info));
+#if RCT2_IS_BIG_ENDIAN
+                swapS6Info(_s6.Info);
+#endif
 
                 // If the name or the details contain a colour code, they might be in UTF-8 already.
                 // This is caused by a bug that was in OpenRCT2 for 3 years.
@@ -318,7 +321,7 @@ namespace OpenRCT2::RCT2
 
             _isScenario = isScenario;
             _s6Path = path;
-#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+#if RCT2_IS_BIG_ENDIAN
             swapS6(_s6);
 #endif
 
@@ -342,7 +345,7 @@ namespace OpenRCT2::RCT2
 
             /* The entities themselves require parsing their types to know which
              * bytes to swap */
-            for (size_t i = 0 ; i < static_cast<size_t>(EntityListId::Count); ++i) {
+            for (size_t i = 0 ; i < static_cast<size_t>(EntityListId::count); ++i) {
                 _s6.EntityListsHead[i] = SWAP_IF_BE(_s6.EntityListsHead[i]);
                 _s6.EntityListsCount[i] = SWAP_IF_BE(_s6.EntityListsCount[i]);
             }

@@ -12,6 +12,7 @@
 #include "../Context.h"
 #include "../core/Guard.hpp"
 #include "../core/IStream.hpp"
+#include "../core/Endianness.h"
 #include "../core/Json.hpp"
 #include "../core/String.hpp"
 #include "../drawing/Drawing.h"
@@ -136,6 +137,8 @@ namespace OpenRCT2
         {
             stream->Seek(-1, StreamSeekOrigin::current);
             auto entry = stream->ReadValue<RCTObjectEntry>();
+            entry.flags = SWAP_IF_BE(entry.flags);
+            entry.checksum = SWAP_IF_BE(entry.checksum);
             items.emplace_back(entry);
         }
         return items;

@@ -15,6 +15,7 @@
 #include "../PlatformEnvironment.h"
 #include "../core/Console.hpp"
 #include "../core/DataSerialiser.h"
+#include "../core/Endianness.h"
 #include "../core/EnumUtils.hpp"
 #include "../core/FileIndex.hpp"
 #include "../core/FileStream.h"
@@ -331,6 +332,8 @@ namespace OpenRCT2
 
             // Check if we already have this object
             RCTObjectEntry entry = stream->ReadValue<RCTObjectEntry>();
+            entry.flags = SWAP_IF_BE(entry.flags);
+            entry.checksum = SWAP_IF_BE(entry.checksum);
             if (FindObject(&entry) != nullptr)
             {
                 chunkReader.SkipChunk();
@@ -516,7 +519,10 @@ namespace OpenRCT2
 
             // Save to file
             auto fs = FileStream(std::string(path), FileMode::write);
-            fs.Write(entry, sizeof(RCTObjectEntry));
+            auto encodedEntry = *entry;
+            encodedEntry.flags = SWAP_IF_BE(encodedEntry.flags);
+            encodedEntry.checksum = SWAP_IF_BE(encodedEntry.checksum);
+            fs.Write(&encodedEntry, sizeof(encodedEntry));
             fs.Write(encodedDataBuffer.get(), encodedDataSize);
         }
 
@@ -668,7 +674,9 @@ namespace OpenRCT2
 
     int32_t ObjectCalculateChecksum(const RCTObjectEntry* entry, const void* data, size_t dataLength)
     {
-        const uint8_t* entryBytePtr = reinterpret_cast<const uint8_t*>(entry);
+        auto encodedEntry = *entry;
+        encodedEntry.flags = SWAP_IF_BE(encodedEntry.flags);
+        const uint8_t* entryBytePtr = reinterpret_cast<const uint8_t*>(&encodedEntry);
 
         uint32_t checksum = 0xF369A75B;
         checksum ^= entryBytePtr[0];

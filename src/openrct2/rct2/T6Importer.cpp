@@ -38,7 +38,7 @@ namespace OpenRCT2::RCT2
 
     static void swapTD6(TD6Track &td6)
     {
-        td6.Cost = ByteSwapBE(td6.Cost);
+        td6.Flags = ByteSwapBE(td6.Flags);
         td6.RideLength = ByteSwapBE(td6.RideLength);
         td6.UpkeepCost = ByteSwapBE(td6.UpkeepCost);
         td6.Flags2 = ByteSwapBE(td6.Flags2);
@@ -180,6 +180,9 @@ namespace OpenRCT2::RCT2
             TD6Track td6{};
             // Rework td6 so that it is just the fields
             _stream.Read(&td6, 0xA3);
+#if RCT2_IS_BIG_ENDIAN
+            swapTD6(td6);
+#endif
 
             td->trackAndVehicle.rtdIndex = td6.Type; // 0x00
 

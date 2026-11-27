@@ -10,6 +10,7 @@
 #include "T6Exporter.h"
 
 #include "../Diagnostic.h"
+#include "../core/Endianness.h"
 #include "../core/FileStream.h"
 #include "../core/MemoryStream.h"
 #include "../rct12/TD46.h"
@@ -73,7 +74,7 @@ namespace OpenRCT2::RCT2
         tempStream.WriteValue<uint8_t>(_trackDesign.operation.operationSetting);
         tempStream.WriteValue<int8_t>(_trackDesign.statistics.maxSpeed);
         tempStream.WriteValue<int8_t>(_trackDesign.statistics.averageSpeed);
-        tempStream.WriteValue<uint16_t>(_trackDesign.statistics.rideLength);
+        tempStream.WriteValue<uint16_t>(SWAP_IF_BE(_trackDesign.statistics.rideLength));
         tempStream.WriteValue<uint8_t>(_trackDesign.statistics.maxPositiveVerticalG / kTD46GForcesMultiplier);
         tempStream.WriteValue<int8_t>(_trackDesign.statistics.maxNegativeVerticalG / kTD46GForcesMultiplier);
         tempStream.WriteValue<uint8_t>(_trackDesign.statistics.maxLateralG / kTD46GForcesMultiplier);
@@ -94,7 +95,7 @@ namespace OpenRCT2::RCT2
         tempStream.WriteValue<uint8_t>(_trackDesign.statistics.ratings.excitement / kTD46RatingsMultiplier);
         tempStream.WriteValue<uint8_t>(_trackDesign.statistics.ratings.intensity / kTD46RatingsMultiplier);
         tempStream.WriteValue<uint8_t>(_trackDesign.statistics.ratings.nausea / kTD46RatingsMultiplier);
-        tempStream.WriteValue<money16>(ToMoney16(_trackDesign.statistics.upkeepCost));
+        tempStream.WriteValue<money16>(SWAP_IF_BE(ToMoney16(_trackDesign.statistics.upkeepCost)));
         for (auto i = 0; i < Limits::kNumColourSchemes; i++)
         {
             tempStream.WriteValue<Drawing::Colour>(_trackDesign.appearance.trackColours[i].main);
@@ -108,7 +109,10 @@ namespace OpenRCT2::RCT2
             tempStream.WriteValue<Drawing::Colour>(_trackDesign.appearance.trackColours[i].supports);
         }
         tempStream.WriteValue<uint32_t>(0);
-        tempStream.Write(&_trackDesign.trackAndVehicle.vehicleObject.Entry, sizeof(RCTObjectEntry));
+        auto vehicleEntry = _trackDesign.trackAndVehicle.vehicleObject.Entry;
+        vehicleEntry.flags = SWAP_IF_BE(vehicleEntry.flags);
+        vehicleEntry.checksum = SWAP_IF_BE(vehicleEntry.checksum);
+        tempStream.Write(&vehicleEntry, sizeof(vehicleEntry));
         tempStream.WriteValue<uint8_t>(_trackDesign.statistics.spaceRequired.x);
         tempStream.WriteValue<uint8_t>(_trackDesign.statistics.spaceRequired.y);
         for (auto i = 0; i < Limits::kMaxVehicleColours; i++)
@@ -146,7 +150,7 @@ namespace OpenRCT2::RCT2
         {
             tempStream.WriteValue<int8_t>(mazeElement.location.x);
             tempStream.WriteValue<int8_t>(mazeElement.location.y);
-            tempStream.WriteValue<uint16_t>(mazeElement.mazeEntry);
+            tempStream.WriteValue<uint16_t>(SWAP_IF_BE(mazeElement.mazeEntry));
         }
 
         for (const auto& entranceElement : _trackDesign.entranceElements)
@@ -198,8 +202,8 @@ namespace OpenRCT2::RCT2
                 entranceElement.location.z == -1 ? static_cast<uint8_t>(0x80) : entranceElement.location.z);
             tempStream.WriteValue<uint8_t>(entranceElement.location.direction | (entranceElement.isExit << 7));
             auto xy = entranceElement.location.toCoordsXY();
-            tempStream.WriteValue<int16_t>(xy.x);
-            tempStream.WriteValue<int16_t>(xy.y);
+            tempStream.WriteValue<int16_t>(SWAP_IF_BE(xy.x));
+            tempStream.WriteValue<int16_t>(SWAP_IF_BE(xy.y));
         }
 
         tempStream.WriteValue<uint8_t>(0xFF);
@@ -216,7 +220,10 @@ namespace OpenRCT2::RCT2
                 flags |= (EnumValue(sceneryElement.tertiaryColour) << 2);
             }
 
-            tempStream.Write(&sceneryElement.sceneryObject.Entry, sizeof(RCTObjectEntry));
+            auto sceneryEntry = sceneryElement.sceneryObject.Entry;
+            sceneryEntry.flags = SWAP_IF_BE(sceneryEntry.flags);
+            sceneryEntry.checksum = SWAP_IF_BE(sceneryEntry.checksum);
+            tempStream.Write(&sceneryEntry, sizeof(sceneryEntry));
             auto tileCoords = TileCoordsXYZ(sceneryElement.loc);
             tempStream.WriteValue<int8_t>(tileCoords.x);
             tempStream.WriteValue<int8_t>(tileCoords.y);

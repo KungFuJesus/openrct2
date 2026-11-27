@@ -10,6 +10,7 @@
 #pragma once
 
 #include "../core/Compression.h"
+#include "../core/Endianness.h"
 #include "../world/Location.hpp"
 #include "Crypt.h"
 #include "FileStream.h"
@@ -76,22 +77,22 @@ namespace OpenRCT2
         ChunkEntry _currentChunk;
         int16_t _compressionLevel;
 
-        void swapHeader(Header &h)
+        static void swapHeader(Header& h)
         {
-            h.Magic = ByteSwapBE(h.Magic);
-            h.TargetVersion = ByteSwapBE(h.TargetVersion);
-            h.MinVersion = ByteSwapBE(h.MinVersion);
-            h.NumChunks = ByteSwapBE(h.NumChunks);
-            h.UncompressedSize = ByteSwapBE(h.UncompressedSize);
-            h.Compression= ByteSwapBE(h.Compression);
-            h.CompressedSize = ByteSwapBE(h.CompressedSize);
+            h.magic = ByteSwapBE(h.magic);
+            h.targetVersion = ByteSwapBE(h.targetVersion);
+            h.minVersion = ByteSwapBE(h.minVersion);
+            h.numChunks = ByteSwapBE(h.numChunks);
+            h.uncompressedSize = ByteSwapBE(h.uncompressedSize);
+            h.compression = ByteSwapBE(h.compression);
+            h.compressedSize = ByteSwapBE(h.compressedSize);
         }
 
-        void swapChunk(ChunkEntry &c)
+        static void swapChunk(ChunkEntry& c)
         {
-            c.Id = ByteSwapBE(c.Id);
-            c.Offset = ByteSwapBE(c.Offset);
-            c.Length = ByteSwapBE(c.Length);
+            c.id = ByteSwapBE(c.id);
+            c.offset = ByteSwapBE(c.offset);
+            c.length = ByteSwapBE(c.length);
         }
 
     public:
@@ -103,7 +104,7 @@ namespace OpenRCT2
             if (mode == Mode::reading)
             {
                 _header = _stream->ReadValue<Header>();
-#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+#if RCT2_IS_BIG_ENDIAN
                 swapHeader(_header);
 #endif
 
@@ -111,7 +112,7 @@ namespace OpenRCT2
                 for (uint32_t i = 0; i < _header.numChunks; i++)
                 {
                     auto entry = _stream->ReadValue<ChunkEntry>();
-#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+#if RCT2_IS_BIG_ENDIAN
                     swapChunk(entry);
 #endif
                     _chunks.push_back(entry);
@@ -214,7 +215,7 @@ namespace OpenRCT2
                 }
 
                 // Write header and chunk table
-#if RCT2_ENDIANNESS == __ORDER_BIG_ENDIAN__
+#if RCT2_IS_BIG_ENDIAN
                 Header headerLE = _header;
                 swapHeader(headerLE);
                 _stream->WriteValue(headerLE);
@@ -222,7 +223,15 @@ namespace OpenRCT2
                 _stream->WriteValue(_header);
 #endif
                 for (const auto& chunk : _chunks)
+#if RCT2_IS_BIG_ENDIAN
+                {
+                    auto chunkLE = chunk;
+                    swapChunk(chunkLE);
+                    _stream->WriteValue(chunkLE);
+                }
+#else
                     _stream->WriteValue(chunk);
+#endif
                 // Write chunk data
                 _stream->Write(_buffer.GetData(), _buffer.GetLength());
             }

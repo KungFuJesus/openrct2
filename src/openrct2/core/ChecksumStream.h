@@ -10,6 +10,7 @@
 #pragma once
 
 #include "IStream.hpp"
+#include "Endianness.h"
 
 #include <algorithm>
 #include <array>
@@ -83,7 +84,7 @@ namespace OpenRCT2
 
                 uint64_t value{};
                 std::memcpy(&value, reinterpret_cast<const std::byte*>(buffer) + i, maxLen);
-
+                value = SWAP_IF_BE(value);
                 Step(value);
             }
         }
@@ -125,7 +126,7 @@ namespace OpenRCT2
         {
             T value;
             std::memcpy(&value, buffer, sizeof(T));
-            Step(value);
+            Step(SWAP_IF_BE(value));
         }
 
         void Step(uint64_t value);

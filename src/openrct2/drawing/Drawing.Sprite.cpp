@@ -10,6 +10,7 @@
 #include "Drawing.Sprite.h"
 
 #include "../Context.h"
+#include "../core/Endianness.h"
 #include "../Diagnostic.h"
 #include "../OpenRCT2.h"
 #include "../PlatformEnvironment.h"
@@ -377,20 +378,21 @@ static void ReadAndConvertGxDat(IStream* stream, size_t count, bool is_rctc, G1E
 
             // Double cast to silence compiler warning about casting to
             // pointer from integer of mismatched length.
-            elements[i].offset = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(src.offset));
-            elements[i].width = src.width;
-            elements[i].height = src.height;
-            elements[i].xOffset = src.xOffset;
-            elements[i].yOffset = src.yOffset;
+            elements[i].offset = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(SWAP_IF_BE(src.offset)));
+            elements[i].width = SWAP_IF_BE(src.width);
+            elements[i].height = SWAP_IF_BE(src.height);
+            elements[i].xOffset = SWAP_IF_BE(src.xOffset);
+            elements[i].yOffset = SWAP_IF_BE(src.yOffset);
             elements[i].flags = src.flags;
 
             if (src.flags.has(G1Flag::hasZoomSprite))
             {
-                elements[i].zoomedOffset = static_cast<int32_t>(i - rctc_to_rct2_index(rctc - src.zoomedOffset));
+                elements[i].zoomedOffset = static_cast<int32_t>(
+                    i - rctc_to_rct2_index(rctc - SWAP_IF_BE(src.zoomedOffset)));
             }
             else
             {
-                elements[i].zoomedOffset = src.zoomedOffset;
+                elements[i].zoomedOffset = SWAP_IF_BE(src.zoomedOffset);
             }
 
             ++rctc;
@@ -416,13 +418,13 @@ static void ReadAndConvertGxDat(IStream* stream, size_t count, bool is_rctc, G1E
 
             // Double cast to silence compiler warning about casting to
             // pointer from integer of mismatched length.
-            elements[i].offset = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(src.offset));
-            elements[i].width = src.width;
-            elements[i].height = src.height;
-            elements[i].xOffset = src.xOffset;
-            elements[i].yOffset = src.yOffset;
+            elements[i].offset = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(SWAP_IF_BE(src.offset)));
+            elements[i].width = SWAP_IF_BE(src.width);
+            elements[i].height = SWAP_IF_BE(src.height);
+            elements[i].xOffset = SWAP_IF_BE(src.xOffset);
+            elements[i].yOffset = SWAP_IF_BE(src.yOffset);
             elements[i].flags = src.flags;
-            elements[i].zoomedOffset = src.zoomedOffset;
+            elements[i].zoomedOffset = SWAP_IF_BE(src.zoomedOffset);
         }
     }
 }
@@ -496,6 +498,8 @@ bool GfxLoadG1(const IPlatformEnvironment& env)
         auto path = env.FindFile(DirBase::rct2, DirId::data, u8"g1.dat");
         auto fs = FileStream(path, FileMode::open);
         _g1.header = fs.ReadValue<G1Header>();
+        _g1.header.numEntries = SWAP_IF_BE(_g1.header.numEntries);
+        _g1.header.totalSize = SWAP_IF_BE(_g1.header.totalSize);
 
         LOG_VERBOSE("g1.dat, number of entries: %u", _g1.header.numEntries);
 
@@ -587,6 +591,8 @@ static bool GfxLoadOpenRCT2Gx(std::string filename, Gx& target, size_t expectedN
     {
         auto fs = FileStream(path, FileMode::open);
         target.header = fs.ReadValue<G1Header>();
+        target.header.numEntries = SWAP_IF_BE(target.header.numEntries);
+        target.header.totalSize = SWAP_IF_BE(target.header.totalSize);
 
         // Read element headers
         target.elements.resize(target.header.numEntries);
@@ -724,6 +730,8 @@ std::optional<Gx> GfxLoadGx(const std::vector<uint8_t>& buffer)
         Gx gx;
 
         gx.header = istream.ReadValue<G1Header>();
+        gx.header.numEntries = SWAP_IF_BE(gx.header.numEntries);
+        gx.header.totalSize = SWAP_IF_BE(gx.header.totalSize);
 
         // Read element headers
         gx.elements.resize(gx.header.numEntries);
@@ -734,9 +742,9 @@ std::optional<Gx> GfxLoadGx(const std::vector<uint8_t>& buffer)
 
         return std::make_optional(std::move(gx));
     }
-    catch (const std::exception &ex)
+    catch (const std::exception&)
     {
-        LOG_VERBOSE("Unable to load Gx graphics: %s", ex.what());
+        LOG_VERBOSE("Unable to load Gx graphics");
     }
     return std::nullopt;
 }

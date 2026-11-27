@@ -19,6 +19,7 @@
 #include "../Version.h"
 #include "../core/Console.hpp"
 #include "../core/DataSerialiser.h"
+#include "../core/Endianness.h"
 #include "../core/File.h"
 #include "../core/OrcaStream.hpp"
 #include "../core/Path.hpp"
@@ -57,6 +58,7 @@
 #include "../world/TileElementsView.h"
 #include "../world/Weather.h"
 #include "../world/tile_element/BannerElement.h"
+#include "../world/tile_element/EntranceElement.h"
 #include "../world/tile_element/LargeSceneryElement.h"
 #include "../world/tile_element/PathElement.h"
 #include "../world/tile_element/SmallSceneryElement.h"
@@ -121,47 +123,47 @@ namespace OpenRCT2
         WallElement *wEl;
         EntranceElement *eEl;
         BannerElement *bEl;
-        switch (te.GetType()) {
-            case TileElementType::Path:
-                pthEl = te.AsPath();
-                pthEl->SetSurfaceEntryIndex(ByteSwapBE(pthEl->GetSurfaceEntryIndex()));
-                pthEl->SetRailingsEntryIndex(ByteSwapBE(pthEl->GetRailingsEntryIndex()));
-                pthEl->SetRideIndex(RideId::FromUnderlying(ByteSwapBE(pthEl->GetRideIndex().ToUnderlying())));
+        switch (te.getType()) {
+            case TileElementType::path:
+                pthEl = te.asPath();
+                pthEl->setSurfaceEntryIndex(ByteSwapBE(pthEl->getSurfaceEntryIndex()));
+                pthEl->setRailingsEntryIndex(ByteSwapBE(pthEl->getRailingsEntryIndex()));
+                pthEl->setRideIndex(RideId::FromUnderlying(ByteSwapBE(pthEl->getRideIndex().ToUnderlying())));
                 break;
-            case TileElementType::Track:
-                trkEl = te.AsTrack();
-                trkEl->SetRideIndex(RideId::FromUnderlying(ByteSwapBE(trkEl->GetRideIndex().ToUnderlying())));
-                trkEl->SetRideType(ByteSwapBE(trkEl->GetRideType()));
-                if (GetRideTypeDescriptor(trkEl->GetRideType()).HasFlag(RIDE_TYPE_FLAG_IS_MAZE)) {
-                    trkEl->SetMazeEntry(ByteSwapBE(trkEl->GetMazeEntry()));
+            case TileElementType::track:
+                trkEl = te.asTrack();
+                trkEl->setRideIndex(RideId::FromUnderlying(ByteSwapBE(trkEl->getRideIndex().ToUnderlying())));
+                trkEl->setRideType(ByteSwapBE(trkEl->getRideType()));
+                if (trkEl->getRideType() == RIDE_TYPE_MAZE) {
+                    trkEl->setMazeEntry(ByteSwapBE(trkEl->getMazeEntry()));
                 }
                 break;
-            case TileElementType::SmallScenery:
-                ssEl = te.AsSmallScenery();
-                ssEl->SetEntryIndex(ByteSwapBE(ssEl->GetEntryIndex()));
+            case TileElementType::smallScenery:
+                ssEl = te.asSmallScenery();
+                ssEl->setEntryIndex(ByteSwapBE(ssEl->getEntryIndex()));
                 break;
-            case TileElementType::LargeScenery:
-                lsEl = te.AsLargeScenery();
-                lsEl->SetEntryIndex(ByteSwapBE(lsEl->GetEntryIndex()));
-                lsEl->SetBannerIndex(BannerIndex::FromUnderlying(ByteSwapBE(lsEl->GetBannerIndex().ToUnderlying())));
+            case TileElementType::largeScenery:
+                lsEl = te.asLargeScenery();
+                lsEl->setEntryIndex(ByteSwapBE(lsEl->getEntryIndex()));
+                lsEl->setBannerIndex(BannerIndex::FromUnderlying(ByteSwapBE(lsEl->getBannerIndex().ToUnderlying())));
                 break;
-            case TileElementType::Wall:
-                wEl = te.AsWall();
-                wEl->SetEntryIndex(ByteSwapBE(wEl->GetEntryIndex()));
-                wEl->SetBannerIndex(BannerIndex::FromUnderlying(ByteSwapBE(wEl->GetBannerIndex().ToUnderlying())));
+            case TileElementType::wall:
+                wEl = te.asWall();
+                wEl->setEntryIndex(ByteSwapBE(wEl->getEntryIndex()));
+                wEl->setBannerIndex(BannerIndex::FromUnderlying(ByteSwapBE(wEl->getBannerIndex().ToUnderlying())));
                 break;
-            case TileElementType::Banner:
-                bEl = te.AsBanner();
-                bEl->SetIndex(BannerIndex::FromUnderlying(ByteSwapBE(bEl->GetIndex().ToUnderlying())));
+            case TileElementType::banner:
+                bEl = te.asBanner();
+                bEl->setIndex(BannerIndex::FromUnderlying(ByteSwapBE(bEl->getIndex().ToUnderlying())));
                 break;
-            case TileElementType::Entrance:
-                eEl = te.AsEntrance();
-                if (eEl->HasLegacyPathEntry()) {
-                    eEl->SetLegacyPathEntryIndex(ByteSwapBE(eEl->GetLegacyPathEntryIndex()));
+            case TileElementType::entrance:
+                eEl = te.asEntrance();
+                if (eEl->hasLegacyPathEntry()) {
+                    eEl->setLegacyPathEntryIndex(ByteSwapBE(eEl->getLegacyPathEntryIndex()));
                 } else {
-                    eEl->SetSurfaceEntryIndex(ByteSwapBE(eEl->GetSurfaceEntryIndex()));
+                    eEl->setSurfaceEntryIndex(ByteSwapBE(eEl->getSurfaceEntryIndex()));
                 }
-                eEl->SetRideIndex(RideId::FromUnderlying(ByteSwapBE(eEl->GetRideIndex().ToUnderlying())));
+                eEl->setRideIndex(RideId::FromUnderlying(ByteSwapBE(eEl->getRideIndex().ToUnderlying())));
                 break;
             default:
                 break;
@@ -933,7 +935,6 @@ namespace OpenRCT2
                             cs.read(data.data(), data.size());
 
                             auto legacyIdentifier = entry.GetName();
-                            LOG_VERBOSE("importing object of name \"%s\"", std::string{legacyIdentifier}.c_str());
                             if (objRepository.FindObjectLegacy(legacyIdentifier) == nullptr)
                             {
                                 objRepository.AddObjectFromFile(
@@ -1329,6 +1330,12 @@ namespace OpenRCT2
                     if (cs.getMode() == OrcaStream::Mode::writing)
                     {
                         auto tileElements = GetReorganisedTileElementsWithoutGhosts();
+#if RCT2_IS_BIG_ENDIAN
+                        for (auto& tileElement : tileElements)
+                        {
+                            swapTileEl(tileElement);
+                        }
+#endif
                         cs.write(static_cast<uint32_t>(tileElements.size()));
                         cs.write(tileElements.data(), tileElements.size() * sizeof(TileElement));
                         return;
@@ -1340,6 +1347,12 @@ namespace OpenRCT2
                     std::vector<TileElement> tileElements;
                     tileElements.resize(numElements);
                     cs.read(tileElements.data(), tileElements.size() * sizeof(TileElement));
+#if RCT2_IS_BIG_ENDIAN
+                    for (auto& tileElement : tileElements)
+                    {
+                        swapTileEl(tileElement);
+                    }
+#endif
                     SetTileElements(gameState, std::move(tileElements));
 
                     auto targetVersion = os.getHeader().targetVersion;

@@ -10,6 +10,7 @@
 #pragma once
 
 #include "../core/FileSystem.hpp"
+#include "../core/Endianness.h"
 #include "../core/FixedPoint.hpp"
 #include "../object/Object.h"
 #include "../rct12/RCT12.h"
@@ -611,7 +612,7 @@ namespace OpenRCT2::RCT2
         {
             struct
             {
-#if RCT2_ENDIANNESS == __ORDER_LITTLE_ENDIAN__
+#if !RCT2_IS_BIG_ENDIAN
                 uint8_t CurrentCar;  // 0x6B
                 uint8_t CurrentSeat; // 0x6C
 #else
@@ -622,7 +623,7 @@ namespace OpenRCT2::RCT2
             uint16_t TimeToSitdown; // 0x6B
             struct
             {
-#if RCT2_ENDIANNESS == __ORDER_LITTLE_ENDIAN__
+#if !RCT2_IS_BIG_ENDIAN
                 uint8_t TimeToStand;   // 0x6B
                 uint8_t StandingFlags; // 0x6C
 #else

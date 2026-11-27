@@ -10,6 +10,7 @@
 #include "SawyerChunkReader.h"
 
 #include "../core/IStream.hpp"
+#include "../core/Endianness.h"
 #include "../core/MemoryStream.h"
 #include "../core/Numerics.hpp"
 
@@ -24,6 +25,13 @@ namespace OpenRCT2::SawyerCoding
     constexpr const char* kExceptionMessageInvalidChunkEncoding = "Invalid chunk encoding.";
     constexpr const char* kExceptionMessageZeroSizedChunk = "Encountered zero-sized chunk.";
 
+    static ChunkHeader ReadChunkHeader(IStream& stream)
+    {
+        auto header = stream.ReadValue<ChunkHeader>();
+        header.length = SWAP_IF_BE(header.length);
+        return header;
+    }
+
     static MemoryStream DecodeChunk(const void* src, const ChunkHeader& header);
 
     SawyerChunkReader::SawyerChunkReader(IStream* stream)
@@ -36,7 +44,7 @@ namespace OpenRCT2::SawyerCoding
         uint64_t originalPosition = _stream->GetPosition();
         try
         {
-            auto header = _stream->ReadValue<ChunkHeader>();
+            auto header = ReadChunkHeader(*_stream);
             _stream->Seek(header.length, StreamSeekOrigin::current);
         }
         catch (const std::exception&)
@@ -52,7 +60,7 @@ namespace OpenRCT2::SawyerCoding
         uint64_t originalPosition = _stream->GetPosition();
         try
         {
-            auto header = _stream->ReadValue<ChunkHeader>();
+            auto header = ReadChunkHeader(*_stream);
             if (header.length >= kMaxUncompressedChunkSize)
                 throw SawyerChunkException(kExceptionMessageCorruptChunkSize);
 

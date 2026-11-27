@@ -14,6 +14,7 @@
 #include "../ParkImporter.h"
 #include "../PlatformEnvironment.h"
 #include "../core/Console.hpp"
+#include "../core/Endianness.h"
 #include "../core/File.h"
 #include "../core/FileIndex.hpp"
 #include "../core/FileStream.h"

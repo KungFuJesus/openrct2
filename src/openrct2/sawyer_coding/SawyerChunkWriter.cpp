@@ -10,6 +10,7 @@
 #include "SawyerChunkWriter.h"
 
 #include "../core/IStream.hpp"
+#include "../core/Endianness.h"
 #include "../core/Numerics.hpp"
 #include "../sawyer_coding/SawyerCoding.h"
 
@@ -55,6 +56,6 @@ namespace OpenRCT2::SawyerCoding
         checksum -= 0x1D4C1;
 
         _stream->Write(data.get(), dataLength);
-        _stream->WriteValue<uint32_t>(checksum);
+        _stream->WriteValue<uint32_t>(SWAP_IF_BE(checksum));
     }
 } // namespace OpenRCT2::SawyerCoding

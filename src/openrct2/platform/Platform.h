@@ -31,8 +31,10 @@
     #include <jni.h>
 #endif // __ANDROID__
 
+/*
 static_assert(
     std::endian::native == std::endian::little, "OpenRCT2 is known to be broken on big endian. Proceed with caution!");
+*/
 
 enum class SpecialFolder
 {

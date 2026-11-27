@@ -293,9 +293,7 @@ namespace OpenRCT2::ObjectFactory
 
             if (entry.GetType() != ObjectType::scenarioMeta)
             {
-                LOG_VERBOSE("creating object");
                 result = CreateObject(entry.GetType());
-                LOG_VERBOSE("setting descriptor");
                 result->SetDescriptor(ObjectEntryDescriptor(entry));
                 result->SetFileName(Path::GetFileNameWithoutExtension(path));
 
@@ -303,7 +301,6 @@ namespace OpenRCT2::ObjectFactory
                 ObjectEntryGetNameFixed(objectName, sizeof(objectName), &entry);
                 LOG_VERBOSE("  entry: { 0x%08X, \"%s\", 0x%08X }", entry.flags, objectName, entry.checksum);
 
-                LOG_VERBOSE("reading the chunk");
                 auto chunk = chunkReader.ReadChunk();
                 LOG_VERBOSE("  size: %zu", chunk->GetLength());
 

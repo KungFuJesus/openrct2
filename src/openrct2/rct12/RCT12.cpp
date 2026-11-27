@@ -10,6 +10,7 @@
 #include "RCT12.h"
 
 #include "../core/CodepointView.hpp"
+#include "../core/Endianness.h"
 #include "../core/String.hpp"
 #include "../localisation/FormatCodes.h"
 #include "../object/ObjectList.h"
