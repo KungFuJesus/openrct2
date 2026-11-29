@@ -915,14 +915,14 @@ namespace OpenRCT2::RCT2
                 else
                     destStation.exit = { src->exits[i].x, src->exits[i].y, src->stationHeights[i], 0 };
 
-                destStation.lastPeepInQueue = EntityId::FromUnderlying(src->lastPeepInQueue[i]);
+                destStation.lastPeepInQueue = EntityId::FromUnderlying(SWAP_IF_BE(src->lastPeepInQueue[i]));
 
-                destStation.segmentLength = src->length[i];
-                destStation.segmentTime = src->time[i];
+                destStation.segmentLength = SWAP_IF_BE(src->length[i]);
+                destStation.segmentTime = SWAP_IF_BE(src->time[i]);
 
                 destStation.queueTime = src->queueTime[i];
 
-                destStation.queueLength = src->queueLength[i];
+                destStation.queueLength = SWAP_IF_BE(src->queueLength[i]);
             }
             // All other values take 0 as their default. Since they're already memset to that, no need to do it again.
             for (int32_t i = Limits::kMaxStationsPerRide; i < OpenRCT2::Limits::kMaxStationsPerRide; i++)
@@ -939,7 +939,7 @@ namespace OpenRCT2::RCT2
 
             for (int32_t i = 0; i < Limits::kMaxTrainsPerRide; i++)
             {
-                dst->vehicles[i] = EntityId::FromUnderlying(src->vehicles[i]);
+                dst->vehicles[i] = EntityId::FromUnderlying(SWAP_IF_BE(src->vehicles[i]));
             }
             for (int32_t i = Limits::kMaxTrainsPerRide - 1; i <= OpenRCT2::Limits::kMaxTrainsPerRide; i++)
             {
@@ -970,19 +970,19 @@ namespace OpenRCT2::RCT2
             dst->specialTrackElements = split.second;
             // Pad0D6[2];
 
-            dst->maxSpeed = src->maxSpeed;
-            dst->averageSpeed = src->averageSpeed;
+            dst->maxSpeed = SWAP_IF_BE(src->maxSpeed);
+            dst->averageSpeed = SWAP_IF_BE(src->averageSpeed);
             dst->currentTestSegment = src->currentTestSegment;
             dst->averageSpeedTestTimeout = src->averageSpeedTestTimeout;
             // Pad0E2[0x2];
 
-            dst->maxPositiveVerticalG = src->maxPositiveVerticalG;
-            dst->maxNegativeVerticalG = src->maxNegativeVerticalG;
-            dst->maxLateralG = src->maxLateralG;
-            dst->previousVerticalG = src->previousVerticalG;
-            dst->previousLateralG = src->previousLateralG;
+            dst->maxPositiveVerticalG = SWAP_IF_BE(src->maxPositiveVerticalG);
+            dst->maxNegativeVerticalG = SWAP_IF_BE(src->maxNegativeVerticalG);
+            dst->maxLateralG = SWAP_IF_BE(src->maxLateralG);
+            dst->previousVerticalG = SWAP_IF_BE(src->previousVerticalG);
+            dst->previousLateralG = SWAP_IF_BE(src->previousLateralG);
             // Pad106[0x2];
-            dst->testingFlags.holder = src->testingFlags;
+            dst->testingFlags.holder = SWAP_IF_BE(src->testingFlags);
 
             if (src->curTestTrackLocation.IsNull())
             {
@@ -993,9 +993,9 @@ namespace OpenRCT2::RCT2
                 dst->curTestTrackLocation = { src->curTestTrackLocation.x, src->curTestTrackLocation.y, src->curTestTrackZ };
             }
 
-            dst->turnCountDefault = src->turnCountDefault;
-            dst->turnCountBanked = src->turnCountBanked;
-            dst->turnCountSloped = src->turnCountSloped;
+            dst->turnCountDefault = SWAP_IF_BE(src->turnCountDefault);
+            dst->turnCountBanked = SWAP_IF_BE(src->turnCountBanked);
+            dst->turnCountSloped = SWAP_IF_BE(src->turnCountSloped);
             if (src->type == RIDE_TYPE_MINI_GOLF)
                 dst->numHoles = src->inversions & kRCT12InversionAndHoleMask;
             else
@@ -1006,19 +1006,19 @@ namespace OpenRCT2::RCT2
             dst->numPoweredLifts = splitDropsLifts.second;
             dst->startDropHeight = src->startDropHeight;
             dst->highestDropHeight = src->highestDropHeight;
-            dst->shelteredLength = src->shelteredLength;
-            dst->var11C = src->var11C;
+            dst->shelteredLength = SWAP_IF_BE(src->shelteredLength);
+            dst->var11C = SWAP_IF_BE(src->var11C);
             dst->numShelteredSections = src->numShelteredSections;
 
-            dst->curNumCustomers = src->curNumCustomers;
-            dst->numCustomersTimeout = src->numCustomersTimeout;
+            dst->curNumCustomers = SWAP_IF_BE(src->curNumCustomers);
+            dst->numCustomersTimeout = SWAP_IF_BE(src->numCustomersTimeout);
 
             for (uint8_t i = 0; i < Limits::kCustomerHistorySize; i++)
             {
-                dst->numCustomers[i] = src->numCustomers[i];
+                dst->numCustomers[i] = SWAP_IF_BE(src->numCustomers[i]);
             }
 
-            dst->price[0] = src->price;
+            dst->price[0] = SWAP_IF_BE(src->price);
 
             for (uint8_t i = 0; i < 2; i++)
             {
@@ -1027,9 +1027,9 @@ namespace OpenRCT2::RCT2
             }
 
             dst->ratings = src->ratings;
-            dst->value = ToMoney64(src->value);
+            dst->value = ToMoney64(SWAP_IF_BE(src->value));
 
-            dst->chairliftBullwheelRotation = src->chairliftBullwheelRotation;
+            dst->chairliftBullwheelRotation = SWAP_IF_BE(src->chairliftBullwheelRotation);
 
             dst->satisfaction = src->satisfaction;
             dst->satisfactionTimeout = src->satisfactionTimeOut;
@@ -1038,8 +1038,8 @@ namespace OpenRCT2::RCT2
             dst->windowInvalidateFlags = src->windowInvalidateFlags;
             // Pad14E[0x02];
 
-            dst->totalCustomers = src->totalCustomers;
-            dst->totalProfit = ToMoney64(src->totalProfit);
+            dst->totalCustomers = SWAP_IF_BE(src->totalCustomers);
+            dst->totalProfit = ToMoney64(SWAP_IF_BE(src->totalProfit));
             dst->popularity = src->popularity;
             dst->popularityTimeout = src->popularityTimeOut;
             dst->popularityNext = src->popularityNext;
@@ -1049,27 +1049,27 @@ namespace OpenRCT2::RCT2
             dst->musicTuneId = src->musicTuneId;
             dst->slideInUse = src->slideInUse;
             // Includes mazeTiles
-            dst->slidePeep = EntityId::FromUnderlying(src->slidePeep);
+            dst->slidePeep = EntityId::FromUnderlying(SWAP_IF_BE(src->slidePeep));
             // Pad160[0xE];
             dst->slidePeepTShirtColour = src->slidePeepTShirtColour;
             // Pad16F[0x7];
             dst->spiralSlideProgress = src->spiralSlideProgress;
             // Pad177[0x9];
-            dst->buildDate = static_cast<int32_t>(src->buildDate);
-            dst->upkeepCost = ToMoney64(src->upkeepCost);
-            dst->raceWinner = EntityId::FromUnderlying(src->raceWinner);
+            dst->buildDate = static_cast<int32_t>(SWAP_IF_BE(src->buildDate));
+            dst->upkeepCost = ToMoney64(SWAP_IF_BE(src->upkeepCost));
+            dst->raceWinner = EntityId::FromUnderlying(SWAP_IF_BE(src->raceWinner));
             // Pad186[0x02];
-            dst->musicPosition = src->musicPosition;
+            dst->musicPosition = SWAP_IF_BE(src->musicPosition);
 
             dst->breakdownReasonPending = src->breakdownReasonPending;
             dst->mechanicStatus = src->mechanicStatus;
-            dst->mechanic = EntityId::FromUnderlying(src->mechanic);
+            dst->mechanic = EntityId::FromUnderlying(SWAP_IF_BE(src->mechanic));
             dst->inspectionStation = StationIndex::FromUnderlying(src->inspectionStation);
             dst->brokenTrain = src->brokenTrain;
             dst->brokenCar = src->brokenCar;
             dst->breakdownReason = src->breakdownReason;
 
-            dst->price[1] = src->priceSecondary;
+            dst->price[1] = SWAP_IF_BE(src->priceSecondary);
 
             dst->reliability = SWAP_IF_BE(src->reliability);
             dst->unreliabilityFactor = src->unreliabilityFactor;
@@ -1083,16 +1083,16 @@ namespace OpenRCT2::RCT2
                 dst->downtimeHistory[i] = src->downtimeHistory[i];
             }
 
-            dst->numPrimaryItemsSold = src->numPrimaryItemsSold;
-            dst->numSecondaryItemsSold = src->numSecondaryItemsSold;
+            dst->numPrimaryItemsSold = SWAP_IF_BE(src->numPrimaryItemsSold);
+            dst->numSecondaryItemsSold = SWAP_IF_BE(src->numSecondaryItemsSold);
 
             dst->breakdownSoundModifier = src->breakdownSoundModifier;
             dst->notFixedTimeout = src->notFixedTimeout;
             dst->lastCrashType = src->lastCrashType;
             dst->connectedMessageThrottle = src->connectedMessageThrottle;
 
-            dst->incomePerHour = ToMoney64(src->incomePerHour);
-            dst->profit = ToMoney64(src->profit);
+            dst->incomePerHour = ToMoney64(SWAP_IF_BE(src->incomePerHour));
+            dst->profit = ToMoney64(SWAP_IF_BE(src->profit));
 
             for (uint8_t i = 0; i < Limits::kNumColourSchemes; i++)
             {
@@ -1125,23 +1125,24 @@ namespace OpenRCT2::RCT2
             }
             dst->entranceStyle = entranceStyle;
 
-            dst->vehicleChangeTimeout = src->vehicleChangeTimeout;
+            dst->vehicleChangeTimeout = SWAP_IF_BE(src->vehicleChangeTimeout);
             dst->numBlockBrakes = src->numBlockBrakes;
             dst->liftHillSpeed = src->liftHillSpeed;
-            dst->guestsFavourite = src->guestsFavourite;
-            dst->flags.holder = src->flags;
+            dst->guestsFavourite = SWAP_IF_BE(src->guestsFavourite);
+            dst->flags.holder = SWAP_IF_BE(src->flags);
 
             for (uint8_t i = 0; i < Limits::kMaxTrainsPerRide; i++)
             {
                 dst->vehicleColours[i].Tertiary = src->vehicleColoursExtended[i];
             }
 
-            dst->totalAirTime = src->totalAirTime;
+            dst->totalAirTime = SWAP_IF_BE(src->totalAirTime);
             dst->currentTestStation = StationIndex::FromUnderlying(src->currentTestStation);
             dst->numCircuits = src->numCircuits;
-            dst->cableLiftLoc = { src->cableLiftX, src->cableLiftY, src->cableLiftZ * kCoordsZStep };
+            dst->cableLiftLoc = { SWAP_IF_BE(src->cableLiftX), SWAP_IF_BE(src->cableLiftY),
+                                  src->cableLiftZ * kCoordsZStep };
             // Pad1FD;
-            dst->cableLift = EntityId::FromUnderlying(src->cableLift);
+            dst->cableLift = EntityId::FromUnderlying(SWAP_IF_BE(src->cableLift));
 
             // Pad208[0x58];
         }
@@ -1154,12 +1155,14 @@ namespace OpenRCT2::RCT2
                 {
                     case kRCT12MapAnimationTypeOnRidePhoto:
                         MapAnimations::CreateTemporary(
-                            { mapAnimation.x, mapAnimation.y, mapAnimation.BaseZ * kCoordsZStep },
+                            { SWAP_IF_BE(mapAnimation.x), SWAP_IF_BE(mapAnimation.y),
+                              mapAnimation.BaseZ * kCoordsZStep },
                             MapAnimations::TemporaryType::onRidePhoto);
                         break;
                     case kRCT12MapAnimationTypeWallDoor:
                     {
-                        const CoordsXYZ coords{ mapAnimation.x, mapAnimation.y, mapAnimation.BaseZ * kCoordsZStep };
+                        const CoordsXYZ coords{ SWAP_IF_BE(mapAnimation.x), SWAP_IF_BE(mapAnimation.y),
+                                                mapAnimation.BaseZ * kCoordsZStep };
                         const TileCoordsXYZ tileCoords{ coords };
 
                         for (auto* wallElement : TileElementsView<WallElement>(tileCoords))
@@ -1234,9 +1237,9 @@ namespace OpenRCT2::RCT2
         void ImportRideMeasurement(RideMeasurement& dst, const RCT12RideMeasurement& src)
         {
             dst.flags.holder = src.Flags;
-            dst.last_use_tick = src.LastUseTick;
-            dst.num_items = src.NumItems;
-            dst.current_item = src.CurrentItem;
+            dst.last_use_tick = SWAP_IF_BE(src.LastUseTick);
+            dst.num_items = SWAP_IF_BE(src.NumItems);
+            dst.current_item = SWAP_IF_BE(src.CurrentItem);
             dst.vehicle_index = src.VehicleIndex;
             dst.current_station = StationIndex::FromUnderlying(src.CurrentStation);
             for (size_t i = 0; i < std::size(src.Velocity); i++)
@@ -1279,9 +1282,10 @@ namespace OpenRCT2::RCT2
             dst->type = RCTEntryIndexToOpenRCT2EntryIndex(src->Type);
             dst->flags = src->flags;
 
-            if (!src->flags.has(BannerFlag::linkedToRide) && IsUserStringID(src->StringID))
+            const auto stringId = SWAP_IF_BE(src->StringID);
+            if (!src->flags.has(BannerFlag::linkedToRide) && IsUserStringID(stringId))
             {
-                dst->text = GetUserString(src->StringID);
+                dst->text = GetUserString(stringId);
             }
 
             if (src->flags.has(BannerFlag::linkedToRide))
@@ -1819,11 +1823,12 @@ namespace OpenRCT2::RCT2
             };
 
             ImportEntityCommonProperties(static_cast<EntityBase*>(dst), src);
-            if (IsUserStringID(src->NameStringIdx))
+            const auto nameStringId = SWAP_IF_BE(src->NameStringIdx);
+            if (IsUserStringID(nameStringId))
             {
-                dst->setName(GetUserString(src->NameStringIdx));
+                dst->setName(GetUserString(nameStringId));
             }
-            dst->nextLoc = { src->NextX, src->NextY, src->NextZ * kCoordsZStep };
+            dst->nextLoc = { SWAP_IF_BE(src->NextX), SWAP_IF_BE(src->NextY), src->NextZ * kCoordsZStep };
             dst->nextFlags.holder = src->NextFlags;
             dst->state = static_cast<PeepState>(src->State);
             dst->subState = src->SubState;
@@ -1834,8 +1839,8 @@ namespace OpenRCT2::RCT2
 
             dst->tShirtColour = src->TshirtColour;
             dst->trousersColour = src->TrousersColour;
-            dst->destinationX = src->DestinationX;
-            dst->destinationY = src->DestinationY;
+            dst->destinationX = SWAP_IF_BE(src->DestinationX);
+            dst->destinationY = SWAP_IF_BE(src->DestinationY);
             dst->destinationTolerance = src->DestinationTolerance;
             dst->var37 = src->Var37;
             dst->energy = src->Energy;
@@ -1855,7 +1860,7 @@ namespace OpenRCT2::RCT2
             dst->stepProgress = src->StepProgress;
             dst->peepDirection = src->Direction;
             dst->interactionRideIndex = RCT12RideIdToOpenRCT2RideId(src->InteractionRideIndex);
-            dst->peepId = src->Id;
+            dst->peepId = SWAP_IF_BE(src->Id);
             dst->pathCheckOptimisation = src->PathCheckOptimisation;
             dst->peepFlags.holder = SWAP_IF_BE(src->PeepFlags);
             if (isNullLocation(src->PathfindGoal))
@@ -2264,7 +2269,7 @@ namespace OpenRCT2::RCT2
         dst->timeToConsume = src->TimeToConsume;
         dst->intensity = static_cast<IntensityRange>(src->Intensity);
         dst->nauseaTolerance = static_cast<PeepNauseaTolerance>(src->NauseaTolerance);
-        dst->paidOnDrink = src->PaidOnDrink;
+        dst->paidOnDrink = SWAP_IF_BE(src->PaidOnDrink);
 
         RideUse::GetHistory().Set(dst->id, RCT12GetRidesBeenOn(src));
         RideUse::GetTypeHistory().Set(dst->id, RCT12GetRideTypesBeenOn(src));
@@ -2274,14 +2279,14 @@ namespace OpenRCT2::RCT2
         dst->photo2RideRef = RCT12RideIdToOpenRCT2RideId(src->Photo2RideRef);
         dst->photo3RideRef = RCT12RideIdToOpenRCT2RideId(src->Photo3RideRef);
         dst->photo4RideRef = RCT12RideIdToOpenRCT2RideId(src->Photo4RideRef);
-        dst->guestNextInQueue = EntityId::FromUnderlying(src->NextInQueue);
-        dst->timeInQueue = src->TimeInQueue;
-        dst->cashInPocket = src->CashInPocket;
-        dst->cashSpent = src->CashSpent;
-        dst->parkEntryTime = AdjustScenarioToCurrentTicks(_s6, src->ParkEntryTime);
+        dst->guestNextInQueue = EntityId::FromUnderlying(SWAP_IF_BE(src->NextInQueue));
+        dst->timeInQueue = SWAP_IF_BE(src->TimeInQueue);
+        dst->cashInPocket = SWAP_IF_BE(src->CashInPocket);
+        dst->cashSpent = SWAP_IF_BE(src->CashSpent);
+        dst->parkEntryTime = AdjustScenarioToCurrentTicks(_s6, SWAP_IF_BE(src->ParkEntryTime));
         dst->rejoinQueueTimeout = src->RejoinQueueTimeout;
         dst->previousRide = RCT12RideIdToOpenRCT2RideId(src->PreviousRide);
-        dst->previousRideTimeOut = src->PreviousRideTimeOut;
+        dst->previousRideTimeOut = SWAP_IF_BE(src->PreviousRideTimeOut);
         for (size_t i = 0; i < std::size(src->Thoughts); i++)
         {
             auto srcThought = &src->Thoughts[i];
@@ -2299,10 +2304,10 @@ namespace OpenRCT2::RCT2
         dst->litterCount = src->LitterCount;
         dst->guestTimeOnRide = src->TimeOnRide;
         dst->disgustingCount = src->DisgustingCount;
-        dst->paidToEnter = src->PaidToEnter;
-        dst->paidOnRides = src->PaidOnRides;
-        dst->paidOnFood = src->PaidOnFood;
-        dst->paidOnSouvenirs = src->PaidOnSouvenirs;
+        dst->paidToEnter = SWAP_IF_BE(src->PaidToEnter);
+        dst->paidOnRides = SWAP_IF_BE(src->PaidOnRides);
+        dst->paidOnFood = SWAP_IF_BE(src->PaidOnFood);
+        dst->paidOnSouvenirs = SWAP_IF_BE(src->PaidOnSouvenirs);
         dst->amountOfFood = src->NoOfFood;
         dst->amountOfDrinks = src->NoOfDrinks;
         dst->amountOfSouvenirs = src->NoOfSouvenirs;
@@ -2328,15 +2333,15 @@ namespace OpenRCT2::RCT2
         ImportEntityPeep(dst, src);
 
         dst->assignedStaffType = StaffType(src->StaffType);
-        dst->mechanicTimeSinceCall = src->MechanicTimeSinceCall;
+        dst->mechanicTimeSinceCall = SWAP_IF_BE(src->MechanicTimeSinceCall);
 
-        dst->hireDate = src->ParkEntryTime;
+        dst->hireDate = SWAP_IF_BE(src->ParkEntryTime);
         dst->staffOrders = src->StaffOrders;
         dst->staffMowingTimeout = src->StaffMowingTimeout;
-        dst->staffLawnsMown = src->PaidToEnter;
-        dst->staffGardensWatered = src->PaidOnRides;
-        dst->staffLitterSwept = src->PaidOnFood;
-        dst->staffBinsEmptied = src->PaidOnSouvenirs;
+        dst->staffLawnsMown = SWAP_IF_BE(src->PaidToEnter);
+        dst->staffGardensWatered = SWAP_IF_BE(src->PaidOnRides);
+        dst->staffLitterSwept = SWAP_IF_BE(src->PaidOnFood);
+        dst->staffBinsEmptied = SWAP_IF_BE(src->PaidOnSouvenirs);
 
         ImportStaffPatrolArea(dst, src->StaffId);
     }
@@ -2347,8 +2352,8 @@ namespace OpenRCT2::RCT2
         auto dst = gameState.entities.createEntityAt<::SteamParticle>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         auto src = static_cast<const RCT12EntitySteamParticle*>(&baseSrc);
         ImportEntityCommonProperties(dst, src);
-        dst->timeToMove = src->TimeToMove;
-        dst->frame = src->Frame;
+        dst->timeToMove = SWAP_IF_BE(src->TimeToMove);
+        dst->frame = SWAP_IF_BE(src->Frame);
     }
 
     template<>
@@ -2357,12 +2362,12 @@ namespace OpenRCT2::RCT2
         auto dst = gameState.entities.createEntityAt<::MoneyEffect>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         auto src = static_cast<const RCT12EntityMoneyEffect*>(&baseSrc);
         ImportEntityCommonProperties(dst, src);
-        dst->moveDelay = src->MoveDelay;
+        dst->moveDelay = SWAP_IF_BE(src->MoveDelay);
         dst->numMovements = src->NumMovements;
         dst->guestPurchase = src->Vertical;
-        dst->value = src->Value;
-        dst->offsetX = src->OffsetX;
-        dst->wiggle = src->Wiggle;
+        dst->value = SWAP_IF_BE(src->Value);
+        dst->offsetX = SWAP_IF_BE(src->OffsetX);
+        dst->wiggle = SWAP_IF_BE(src->Wiggle);
     }
 
     template<>
@@ -2371,18 +2376,17 @@ namespace OpenRCT2::RCT2
         auto dst = gameState.entities.createEntityAt<::VehicleCrashParticle>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         auto src = static_cast<const RCT12EntityCrashedVehicleParticle*>(&baseSrc);
         ImportEntityCommonProperties(dst, src);
-        dst->frame = src->Frame;
-        dst->timeToLive = src->TimeToLive;
-        dst->frame = src->Frame;
+        dst->frame = SWAP_IF_BE(src->Frame);
+        dst->timeToLive = SWAP_IF_BE(src->TimeToLive);
         dst->colour[0] = static_cast<Drawing::Colour>(src->Colour[0]);
         dst->colour[1] = static_cast<Drawing::Colour>(src->Colour[1]);
-        dst->crashedSpriteBase = src->CrashedEntityBase;
-        dst->velocityX = src->VelocityX;
-        dst->velocityY = src->VelocityY;
-        dst->velocityZ = src->VelocityZ;
-        dst->accelerationX = src->AccelerationX;
-        dst->accelerationY = src->AccelerationY;
-        dst->accelerationZ = src->AccelerationZ;
+        dst->crashedSpriteBase = SWAP_IF_BE(src->CrashedEntityBase);
+        dst->velocityX = SWAP_IF_BE(src->VelocityX);
+        dst->velocityY = SWAP_IF_BE(src->VelocityY);
+        dst->velocityZ = SWAP_IF_BE(src->VelocityZ);
+        dst->accelerationX = SWAP_IF_BE(src->AccelerationX);
+        dst->accelerationY = SWAP_IF_BE(src->AccelerationY);
+        dst->accelerationZ = SWAP_IF_BE(src->AccelerationZ);
     }
 
     template<>
@@ -2391,7 +2395,7 @@ namespace OpenRCT2::RCT2
         auto dst = gameState.entities.createEntityAt<::ExplosionCloud>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         auto src = static_cast<const RCT12EntityParticle*>(&baseSrc);
         ImportEntityCommonProperties(dst, src);
-        dst->frame = src->Frame;
+        dst->frame = SWAP_IF_BE(src->Frame);
     }
 
     template<>
@@ -2400,7 +2404,7 @@ namespace OpenRCT2::RCT2
         auto dst = gameState.entities.createEntityAt<::ExplosionFlare>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         auto src = static_cast<const RCT12EntityParticle*>(&baseSrc);
         ImportEntityCommonProperties(dst, src);
-        dst->frame = src->Frame;
+        dst->frame = SWAP_IF_BE(src->Frame);
     }
 
     template<>
@@ -2409,7 +2413,7 @@ namespace OpenRCT2::RCT2
         auto dst = gameState.entities.createEntityAt<::CrashSplashParticle>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         auto src = static_cast<const RCT12EntityParticle*>(&baseSrc);
         ImportEntityCommonProperties(dst, src);
-        dst->frame = src->Frame;
+        dst->frame = SWAP_IF_BE(src->Frame);
     }
 
     template<>
@@ -2421,9 +2425,9 @@ namespace OpenRCT2::RCT2
         dst->numTicksAlive = src->NumTicksAlive;
         dst->frame = src->Frame;
         dst->fountainFlags = src->fountainFlags;
-        dst->targetX = src->TargetX;
-        dst->targetY = src->TargetY;
-        dst->iteration = src->Iteration;
+        dst->targetX = SWAP_IF_BE(src->TargetX);
+        dst->targetY = SWAP_IF_BE(src->TargetY);
+        dst->iteration = SWAP_IF_BE(src->Iteration);
         dst->fountainType = RCT12MiscEntityType(src->Type) == RCT12MiscEntityType::jumpingFountainSnow
             ? ::JumpingFountainType::snow
             : ::JumpingFountainType::water;
@@ -2435,9 +2439,9 @@ namespace OpenRCT2::RCT2
         auto dst = gameState.entities.createEntityAt<::Balloon>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         auto src = static_cast<const RCT12EntityBalloon*>(&baseSrc);
         ImportEntityCommonProperties(dst, src);
-        dst->popped = src->Popped;
+        dst->popped = SWAP_IF_BE(src->Popped);
         dst->timeToMove = src->TimeToMove;
-        dst->frame = src->Frame;
+        dst->frame = SWAP_IF_BE(src->Frame);
         dst->colour = static_cast<Drawing::Colour>(src->Colour);
     }
 
@@ -2447,9 +2451,9 @@ namespace OpenRCT2::RCT2
         auto dst = gameState.entities.createEntityAt<::Duck>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         auto src = static_cast<const RCT12EntityDuck*>(&baseSrc);
         ImportEntityCommonProperties(dst, src);
-        dst->frame = src->Frame;
-        dst->targetX = src->TargetX;
-        dst->targetY = src->TargetY;
+        dst->frame = SWAP_IF_BE(src->Frame);
+        dst->targetX = SWAP_IF_BE(src->TargetX);
+        dst->targetY = SWAP_IF_BE(src->TargetY);
         dst->setState(static_cast<::Duck::DuckState>(src->State));
     }
 
@@ -2460,7 +2464,7 @@ namespace OpenRCT2::RCT2
         auto src = static_cast<const RCT12EntityLitter*>(&baseSrc);
         ImportEntityCommonProperties(dst, src);
         dst->subType = ::Litter::Type(src->Type);
-        dst->creationTick = AdjustScenarioToCurrentTicks(_s6, src->CreationTick);
+        dst->creationTick = AdjustScenarioToCurrentTicks(_s6, SWAP_IF_BE(src->CreationTick));
     }
 
     void S6Importer::ImportEntity(GameState_t& gameState, const RCT12EntityBase& src)
