@@ -137,8 +137,10 @@ public:
         for (uint32_t i = 0; i < rendererInfo.num_texture_formats; i++)
         {
             uint32_t format = rendererInfo.texture_formats[i];
+            const auto bytesPerPixel = SDL_BYTESPERPIXEL(format);
             if (!SDL_ISPIXELFORMAT_FOURCC(format) && !SDL_ISPIXELFORMAT_INDEXED(format)
-                && (pixelFormat == SDL_PIXELFORMAT_UNKNOWN || SDL_BYTESPERPIXEL(format) < SDL_BYTESPERPIXEL(pixelFormat)))
+                && (bytesPerPixel == 2 || bytesPerPixel == 4)
+                && (pixelFormat == SDL_PIXELFORMAT_UNKNOWN || bytesPerPixel < SDL_BYTESPERPIXEL(pixelFormat)))
             {
                 pixelFormat = format;
             }
@@ -303,41 +305,25 @@ private:
         int32_t pitch;
         if (SDL_LockTexture(texture, nullptr, &pixels, &pitch) == 0)
         {
-            int32_t padding = pitch - (width * 4);
-            if (pitch == width * 4)
+            if (_screenTextureFormat->BytesPerPixel == 4)
             {
-                uint32_t* dst = static_cast<uint32_t*>(pixels);
-                for (int32_t i = width * height; i > 0; i--)
+                for (int32_t y = 0; y < height; y++)
                 {
-                    *dst++ = palette[EnumValue(*src++)];
-                }
-            }
-            else
-            {
-                if (pitch == (width * 2) + padding)
-                {
-                    uint16_t* dst = static_cast<uint16_t*>(pixels);
-                    for (int32_t y = height; y > 0; y--)
+                    auto* dst = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels) + y * pitch);
+                    for (int32_t x = 0; x < width; x++)
                     {
-                        for (int32_t x = width; x > 0; x--)
-                        {
-                            const uint8_t lower = *reinterpret_cast<const uint8_t*>(&palette[EnumValue(*src++)]);
-                            const uint8_t upper = *reinterpret_cast<const uint8_t*>(&palette[EnumValue(*src++)]);
-                            *dst++ = (lower << 8) | upper;
-                        }
-                        dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + padding);
+                        *dst++ = palette[EnumValue(*src++)];
                     }
                 }
-                else if (pitch == width + padding)
+            }
+            else if (_screenTextureFormat->BytesPerPixel == 2)
+            {
+                for (int32_t y = 0; y < height; y++)
                 {
-                    uint8_t* dst = static_cast<uint8_t*>(pixels);
-                    for (int32_t y = height; y > 0; y--)
+                    auto* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(pixels) + y * pitch);
+                    for (int32_t x = 0; x < width; x++)
                     {
-                        for (int32_t x = width; x > 0; x--)
-                        {
-                            *dst++ = *reinterpret_cast<const uint8_t*>(&palette[EnumValue(*src++)]);
-                        }
-                        dst += padding;
+                        *dst++ = static_cast<uint16_t>(palette[EnumValue(*src++)]);
                     }
                 }
             }
