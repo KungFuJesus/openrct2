@@ -401,7 +401,7 @@ if (NOT CMAKE_CROSSCOMPILING)
             OUTPUT ${output_file}
             COMMAND ./openrct2-cli sprite build "${CMAKE_BINARY_DIR}/${output_file}" "${json_file}" silent
             WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-            DEPENDS ${dependent_files}
+            DEPENDS OpenRCT2::openrct2-cli ${dependent_files}
         )
         list(APPEND output_files "${output_file}")
     endforeach()

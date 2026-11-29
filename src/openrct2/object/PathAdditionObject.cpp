@@ -23,9 +23,10 @@ namespace OpenRCT2
     {
         stream->Seek(6, StreamSeekOrigin::current);
         _legacyType.flags = stream->ReadValue<PathAdditionFlags>();
+        _legacyType.flags.holder = SWAP_IF_BE(_legacyType.flags.holder);
         _legacyType.draw_type = static_cast<PathAdditionDrawType>(stream->ReadValue<uint8_t>());
         _legacyType.tool_id = static_cast<CursorID>(stream->ReadValue<uint8_t>());
-        _legacyType.price = stream->ReadValue<money16>();
+        _legacyType.price = SWAP_IF_BE(stream->ReadValue<money16>());
         _legacyType.scenery_tab_id = kObjectEntryIndexNull;
         stream->Seek(2, StreamSeekOrigin::current);
 

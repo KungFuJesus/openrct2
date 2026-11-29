@@ -25,7 +25,7 @@ namespace OpenRCT2
         stream->Seek(6, StreamSeekOrigin::current);
         _legacyType.scrolling_mode = stream->ReadValue<uint8_t>();
         _legacyType.flags = stream->ReadValue<BannerEntryFlags>();
-        _legacyType.price = stream->ReadValue<money16>();
+        _legacyType.price = SWAP_IF_BE(stream->ReadValue<money16>());
         _legacyType.scenery_tab_id = kObjectEntryIndexNull;
         stream->Seek(2, StreamSeekOrigin::current);
 

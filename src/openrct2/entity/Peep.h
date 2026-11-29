@@ -10,6 +10,7 @@
 #pragma once
 
 #include "../Identifiers.h"
+#include "../core/Endianness.h"
 #include "../core/FlagHolder.hpp"
 #include "../entity/EntityBase.h"
 #include "../localisation/StringIdType.h"
@@ -394,14 +395,24 @@ namespace OpenRCT2
         {
             struct
             {
+#if !RCT2_IS_BIG_ENDIAN
                 uint8_t currentCar;
                 uint8_t currentSeat;
+#else
+                uint8_t currentSeat;
+                uint8_t currentCar;
+#endif
             };
             uint16_t timeToSitdown;
             struct
             {
+#if !RCT2_IS_BIG_ENDIAN
                 uint8_t timeToStand;
                 uint8_t standingFlags;
+#else
+                uint8_t standingFlags;
+                uint8_t timeToStand;
+#endif
             };
             uint8_t timesSlidDown;
         };

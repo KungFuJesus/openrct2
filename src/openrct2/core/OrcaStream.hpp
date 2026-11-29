@@ -621,12 +621,14 @@ namespace OpenRCT2
                     {
                         int64_t raw{};
                         read(&raw, sizeof(raw));
+                        raw = SWAP_IF_BE(raw);
                         return static_cast<T>(raw);
                     }
                     else
                     {
                         uint64_t raw{};
                         read(&raw, sizeof(raw));
+                        raw = SWAP_IF_BE(raw);
                         return static_cast<T>(raw);
                     }
                 }
@@ -636,6 +638,7 @@ namespace OpenRCT2
                     {
                         int32_t raw{};
                         read(&raw, sizeof(raw));
+                        raw = SWAP_IF_BE(raw);
                         if (raw < std::numeric_limits<T>::min() || raw > std::numeric_limits<T>::max())
                         {
                             throw std::runtime_error("Value is incompatible with internal type.");
@@ -646,6 +649,7 @@ namespace OpenRCT2
                     {
                         uint32_t raw{};
                         read(&raw, sizeof(raw));
+                        raw = SWAP_IF_BE(raw);
                         if (raw > std::numeric_limits<T>::max())
                         {
                             throw std::runtime_error("Value is incompatible with internal type.");
@@ -663,11 +667,13 @@ namespace OpenRCT2
                     if constexpr (std::is_signed<T>())
                     {
                         auto raw = static_cast<int64_t>(value);
+                        raw = SWAP_IF_BE(raw);
                         write(&raw, sizeof(raw));
                     }
                     else
                     {
                         auto raw = static_cast<uint64_t>(value);
+                        raw = SWAP_IF_BE(raw);
                         write(&raw, sizeof(raw));
                     }
                 }
@@ -676,11 +682,13 @@ namespace OpenRCT2
                     if constexpr (std::is_signed<T>())
                     {
                         auto raw = static_cast<int32_t>(value);
+                        raw = SWAP_IF_BE(raw);
                         write(&raw, sizeof(raw));
                     }
                     else
                     {
                         auto raw = static_cast<uint32_t>(value);
+                        raw = SWAP_IF_BE(raw);
                         write(&raw, sizeof(raw));
                     }
                 }

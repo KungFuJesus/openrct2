@@ -607,6 +607,7 @@ private:
             {
                 // Read legacy entry
                 auto scBasic = fs.ReadValue<RCT2::ScoresEntry>();
+                const auto companyValue = SWAP_IF_BE(scBasic.CompanyValue);
 
                 // Ignore non-completed scenarios
                 if (scBasic.Flags & SCENARIO_FLAGS_COMPLETED)
@@ -619,11 +620,11 @@ private:
                             notFound = false;
 
                             // Check if legacy highscore is better
-                            if (SWAP_IF_BE(scBasic.CompanyValue) > highscore->company_value)
+                            if (companyValue > highscore->company_value)
                             {
                                 std::string name = RCT2StringToUTF8(scBasic.CompletedBy, RCT2LanguageId::englishUK);
                                 highscore->name = name;
-                                highscore->company_value = scBasic.CompanyValue;
+                                highscore->company_value = companyValue;
                                 highscore->timestamp = kDatetime64Min;
                                 break;
                             }

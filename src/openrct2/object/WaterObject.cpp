@@ -10,6 +10,7 @@
 #include "WaterObject.h"
 
 #include "../core/Guard.hpp"
+#include "../core/Endianness.h"
 #include "../core/IStream.hpp"
 #include "../core/Json.hpp"
 #include "../drawing/ImageImporter.h"
@@ -25,6 +26,7 @@ namespace OpenRCT2
     {
         stream->Seek(14, StreamSeekOrigin::current);
         _legacyType.flags = stream->ReadValue<WaterObjectFlags>();
+        _legacyType.flags.holder = SWAP_IF_BE(_legacyType.flags.holder);
 
         GetStringTable().Read(context, stream, ObjectStringID::name);
         GetImageTable().Read(context, stream);

@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "../core/Endianness.h"
 #include "../core/FixedPoint.hpp"
 #include "../rct12/RCT12.h"
 #include "../ride/Angles.h"
@@ -507,12 +508,12 @@ namespace OpenRCT2::RCT1
 
         RCT12::TrackElemType GetTrackType() const
         {
-            return static_cast<RCT12::TrackElemType>(TrackTypeAndDirection >> 2);
+            return static_cast<RCT12::TrackElemType>(SWAP_IF_BE(TrackTypeAndDirection) >> 2);
         }
 
         uint8_t GetTrackDirection() const
         {
-            return TrackTypeAndDirection & kRCT12VehicleTrackDirectionMask;
+            return SWAP_IF_BE(TrackTypeAndDirection) & kRCT12VehicleTrackDirectionMask;
         }
     };
 
@@ -705,11 +706,15 @@ namespace OpenRCT2::RCT1
 
         uint64_t GetItemFlags(bool isBase) const
         {
-            return isBase ? itemFlagsBase : itemFlagsAALL;
+            if (isBase)
+                return SWAP_IF_BE(itemFlagsBase);
+            return SWAP_IF_BE(itemFlagsAALL);
         }
         uint32_t getPeepFlags(bool isLL) const
         {
-            return isLL ? peepFlagsLL : peepFlagsBaseAA;
+            if (isLL)
+                return SWAP_IF_BE(peepFlagsLL);
+            return SWAP_IF_BE(peepFlagsBaseAA);
         }
     };
     static_assert(sizeof(Peep) == 0x100);

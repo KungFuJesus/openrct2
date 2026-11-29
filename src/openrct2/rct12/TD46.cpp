@@ -9,6 +9,7 @@
 
 #include "TD46.h"
 
+#include "../core/Endianness.h"
 #include "../ride/Track.h"
 #include "../ride/TrackDesign.h"
 
@@ -94,7 +95,7 @@ namespace OpenRCT2::RCT12
             TrackDesignMazeElement mazeElement{};
             mazeElement.location.x = td46MazeElement.x;
             mazeElement.location.y = td46MazeElement.y;
-            mazeElement.mazeEntry = td46MazeElement.mazeEntry;
+            mazeElement.mazeEntry = SWAP_IF_BE(td46MazeElement.mazeEntry);
             td.mazeElements.push_back(mazeElement);
         }
     }

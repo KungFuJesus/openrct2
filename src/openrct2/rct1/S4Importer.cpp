@@ -1010,7 +1010,7 @@ namespace OpenRCT2::RCT1
             auto clampedInspectionInterval = std::clamp<uint8_t>(src->inspectionInterval, 0, EnumValue(RideInspection::never));
             dst->inspectionInterval = static_cast<RideInspection>(clampedInspectionInterval);
             dst->lastInspection = src->lastInspection;
-            dst->reliability = src->reliability;
+            dst->reliability = SWAP_IF_BE(src->reliability);
             dst->unreliabilityFactor = src->unreliabilityFactor;
             dst->downtime = src->downtime;
             dst->breakdownReason = src->breakdownReason;
@@ -2987,11 +2987,11 @@ namespace OpenRCT2::RCT1
         dst->restraints_position = src->RestraintsPosition;
         dst->spin_sprite = src->SpinSprite;
         dst->dopplerShift = src->SoundVectorFactor;
-        dst->spin_speed = src->SpinSpeed;
+        dst->spin_speed = SWAP_IF_BE(src->SpinSpeed);
         dst->sound2_flags = src->Sound2Flags;
         dst->sound1_id = Audio::SoundId::null;
         dst->sound2_id = Audio::SoundId::null;
-        dst->var_C0 = src->VarC0;
+        dst->var_C0 = SWAP_IF_BE(src->VarC0);
         dst->CollisionDetectionTimer = src->CollisionDetectionTimer;
         dst->animation_frame = src->AnimationFrame;
         dst->animationState = SWAP_IF_BE(src->AnimationState);
@@ -3028,7 +3028,7 @@ namespace OpenRCT2::RCT1
         }
         dst->status = statusSrc;
         dst->TrackSubposition = VehicleTrackSubposition{ src->TrackSubposition };
-        dst->TrackLocation = { src->TrackX, src->TrackY, src->TrackZ };
+        dst->TrackLocation = { SWAP_IF_BE(src->TrackX), SWAP_IF_BE(src->TrackY), SWAP_IF_BE(src->TrackZ) };
         dst->current_station = StationIndex::FromUnderlying(src->CurrentStation);
         if (src->BoatLocation.IsNull() || ride->mode != RideMode::boatHire || statusSrc != ::Vehicle::Status::travellingBoat)
         {
@@ -3042,7 +3042,7 @@ namespace OpenRCT2::RCT1
             dst->SetTrackDirection(0);
             dst->SetTrackType(TrackElemType::flat);
         }
-        dst->track_progress = src->TrackProgress;
+        dst->track_progress = SWAP_IF_BE(src->TrackProgress);
         dst->vertical_drop_countdown = src->VerticalDropCountdown;
         dst->sub_state = src->SubState;
         dst->flags.holder = src->UpdateFlags;

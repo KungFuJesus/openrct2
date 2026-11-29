@@ -76,7 +76,7 @@ namespace OpenRCT2::Audio
                 return false;
             }
 
-            _format.format = AUDIO_S16LSB;
+            _format.format = AUDIO_S16SYS;
             _format.channels = vi->channels;
             _format.freq = vi->rate;
             _totalSamples = ov_pcm_total(&*_file, -1);
@@ -107,6 +107,7 @@ namespace OpenRCT2::Audio
             do
             {
                 int section = _section;
+                // Decode to native-endian PCM, which matches AUDIO_S16SYS and avoids swapping it on every read.
                 bytesRead = ov_read(&*_file, dst8, readLen, SDL_BYTEORDER == SDL_BIG_ENDIAN, 2, 1, &section);
                 if (_section != section)
                 {

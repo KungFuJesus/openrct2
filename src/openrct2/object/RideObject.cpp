@@ -10,6 +10,7 @@
 #include "RideObject.h"
 
 #include "../audio/Audio.h"
+#include "../core/Endianness.h"
 #include "../core/EnumMap.hpp"
 #include "../core/FlagHolder.hpp"
 #include "../core/IStream.hpp"
@@ -153,7 +154,7 @@ namespace OpenRCT2
         _shouldLoadImages = context->ShouldLoadImages();
 
         stream->Seek(8, StreamSeekOrigin::current);
-        _legacyType.flags.holder = stream->ReadValue<uint32_t>();
+        _legacyType.flags.holder = SWAP_IF_BE(stream->ReadValue<uint32_t>());
         for (auto& rideType : _legacyType.ride_type)
         {
             rideType = stream->ReadValue<uint8_t>();
@@ -231,7 +232,7 @@ namespace OpenRCT2
             uint16_t numPeepLoadingPositions = stream->ReadValue<uint8_t>();
             if (numPeepLoadingPositions == 255)
             {
-                numPeepLoadingPositions = stream->ReadValue<uint16_t>();
+                numPeepLoadingPositions = SWAP_IF_BE(stream->ReadValue<uint16_t>());
             }
 
             if (_legacyType.Cars[i].flags.has(CarEntryFlag::loadingWaypoints))
@@ -418,22 +419,22 @@ namespace OpenRCT2
 
     void RideObject::ReadLegacyCar([[maybe_unused]] IReadObjectContext* context, IStream* stream, CarEntry& car)
     {
-        car.tabRotationMask = stream->ReadValue<uint16_t>();
+        car.tabRotationMask = SWAP_IF_BE(stream->ReadValue<uint16_t>());
         stream->Seek(2 * 1, StreamSeekOrigin::current);
-        car.spacing = stream->ReadValue<uint32_t>();
-        car.carMass = stream->ReadValue<uint16_t>();
+        car.spacing = SWAP_IF_BE(stream->ReadValue<uint32_t>());
+        car.carMass = SWAP_IF_BE(stream->ReadValue<uint16_t>());
         car.tabHeight = stream->ReadValue<int8_t>();
         car.numSeats = stream->ReadValue<uint8_t>();
         CarSpriteFlags carSpriteFlags;
-        carSpriteFlags.holder = stream->ReadValue<uint16_t>();
+        carSpriteFlags.holder = SWAP_IF_BE(stream->ReadValue<uint16_t>());
         car.spriteWidth = stream->ReadValue<uint8_t>();
         car.spriteHeightNegative = stream->ReadValue<uint8_t>();
         car.spriteHeightPositive = stream->ReadValue<uint8_t>();
         auto legacyAnimation = stream->ReadValue<uint8_t>();
-        car.flags.holder = stream->ReadValue<uint32_t>();
+        car.flags.holder = SWAP_IF_BE(stream->ReadValue<uint32_t>());
         // Implied in vanilla, but can be turned off in OpenRCT2.
         car.flags.set(CarEntryFlag::enableBodyColour);
-        car.baseNumFrames = stream->ReadValue<uint16_t>();
+        car.baseNumFrames = SWAP_IF_BE(stream->ReadValue<uint16_t>());
         stream->Seek(15 * 4, StreamSeekOrigin::current);
         car.numSeatingRows = stream->ReadValue<uint8_t>();
         car.spinningInertia = stream->ReadValue<uint8_t>();

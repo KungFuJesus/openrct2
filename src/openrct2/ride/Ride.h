@@ -11,6 +11,7 @@
 
 #include "../Limits.h"
 #include "../core/BitSet.hpp"
+#include "../core/Endianness.h"
 #include "../core/FixedPoint.hpp"
 #include "../core/FlagHolder.hpp"
 #include "../localisation/StringWithArgs.h"
@@ -401,8 +402,13 @@ namespace OpenRCT2
         {
             struct
             {
+#if !RCT2_IS_BIG_ENDIAN
                 uint8_t reliabilitySubvalue;   // 0 - 255, acts like the decimals for reliabilityPercentage
                 uint8_t reliabilityPercentage; // Starts at 100 and decreases from there.
+#else
+                uint8_t reliabilityPercentage;
+                uint8_t reliabilitySubvalue;
+#endif
             };
             uint16_t reliability{};
         };

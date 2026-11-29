@@ -9,11 +9,29 @@
 
 #include "SpriteFile.h"
 
+#include "../../core/Endianness.h"
 #include "../../core/FileStream.h"
 #include "../../drawing/ImageImporter.h"
 
 namespace OpenRCT2::CommandLine::Sprite
 {
+    static void SwapG1HeaderEndian(G1Header& header)
+    {
+        header.numEntries = SWAP_IF_BE(header.numEntries);
+        header.totalSize = SWAP_IF_BE(header.totalSize);
+    }
+
+    static void SwapStoredG1ElementEndian(StoredG1Element& entry)
+    {
+        entry.offset = SWAP_IF_BE(entry.offset);
+        entry.width = SWAP_IF_BE(entry.width);
+        entry.height = SWAP_IF_BE(entry.height);
+        entry.xOffset = SWAP_IF_BE(entry.xOffset);
+        entry.yOffset = SWAP_IF_BE(entry.yOffset);
+        entry.flags.holder = SWAP_IF_BE(entry.flags.holder);
+        entry.zoomedOffset = SWAP_IF_BE(entry.zoomedOffset);
+    }
+
     std::optional<SpriteFile> SpriteFile::Open(const utf8* path)
     {
         try
@@ -22,6 +40,16 @@ namespace OpenRCT2::CommandLine::Sprite
 
             SpriteFile spriteFile;
             stream.Read(&spriteFile.Header, sizeof(G1Header));
+            SwapG1HeaderEndian(spriteFile.Header);
+
+            const auto remainingBytes = stream.GetLength() - stream.GetPosition();
+            const auto maxEntries = remainingBytes / sizeof(StoredG1Element);
+            if (spriteFile.Header.numEntries > maxEntries)
+                return std::nullopt;
+
+            const auto elementHeaderBytes = static_cast<uint64_t>(spriteFile.Header.numEntries) * sizeof(StoredG1Element);
+            if (spriteFile.Header.totalSize > remainingBytes - elementHeaderBytes)
+                return std::nullopt;
 
             if (spriteFile.Header.numEntries > 0)
             {
@@ -31,6 +59,7 @@ namespace OpenRCT2::CommandLine::Sprite
                 {
                     StoredG1Element entry32bit{};
                     stream.Read(&entry32bit, sizeof(entry32bit));
+                    SwapStoredG1ElementEndian(entry32bit);
                     G1Element entry{};
 
                     entry.offset = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(entry32bit.offset));
@@ -100,7 +129,9 @@ namespace OpenRCT2::CommandLine::Sprite
         try
         {
             FileStream stream(path, FileMode::write);
-            stream.Write(&Header, sizeof(G1Header));
+            auto encodedHeader = Header;
+            SwapG1HeaderEndian(encodedHeader);
+            stream.Write(&encodedHeader, sizeof(encodedHeader));
 
             if (Header.numEntries > 0)
             {
@@ -124,6 +155,7 @@ namespace OpenRCT2::CommandLine::Sprite
                     if (entry.flags.has(G1Flag::hasZoomSprite))
                         entry32bit.zoomedOffset = entry.zoomedOffset;
 
+                    SwapStoredG1ElementEndian(entry32bit);
                     stream.Write(&entry32bit, sizeof(entry32bit));
                 }
                 stream.Write(Data.data(), Header.totalSize);

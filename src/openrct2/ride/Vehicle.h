@@ -11,6 +11,7 @@
 
 #include "../Identifiers.h"
 #include "../audio/Audio.h"
+#include "../core/Endianness.h"
 #include "../core/FlagHolder.hpp"
 #include "../entity/EntityBase.h"
 #include "../world/Location.hpp"
@@ -149,8 +150,13 @@ namespace OpenRCT2
             uint16_t track_progress;
             struct
             {
+#if !RCT2_IS_BIG_ENDIAN
                 int8_t var_34;
                 uint8_t var_35;
+#else
+                uint8_t var_35;
+                int8_t var_34;
+#endif
             };
         };
         uint16_t TrackTypeAndDirection;
@@ -174,8 +180,13 @@ namespace OpenRCT2
             int16_t current_time;
             struct
             {
+#if !RCT2_IS_BIG_ENDIAN
                 int8_t ferris_wheel_var_0;
                 int8_t ferris_wheel_var_1;
+#else
+                int8_t ferris_wheel_var_1;
+                int8_t ferris_wheel_var_0;
+#endif
             };
             int16_t rider_speed_preference;
         };

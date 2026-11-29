@@ -539,11 +539,11 @@ namespace OpenRCT2::RCT2
 
         RCT12::TrackElemType GetTrackType() const
         {
-            return static_cast<RCT12::TrackElemType>(TrackTypeAndDirection >> 2);
+            return static_cast<RCT12::TrackElemType>(SWAP_IF_BE(TrackTypeAndDirection) >> 2);
         }
         uint8_t GetTrackDirection() const
         {
-            return TrackTypeAndDirection & kRCT12VehicleTrackDirectionMask;
+            return SWAP_IF_BE(TrackTypeAndDirection) & kRCT12VehicleTrackDirectionMask;
         }
         void SetTrackType(RCT12::TrackElemType trackType)
         {
@@ -612,24 +612,14 @@ namespace OpenRCT2::RCT2
         {
             struct
             {
-#if !RCT2_IS_BIG_ENDIAN
                 uint8_t CurrentCar;  // 0x6B
                 uint8_t CurrentSeat; // 0x6C
-#else
-                uint8_t CurrentSeat; // 0x6C
-                uint8_t CurrentCar;  // 0x6B
-#endif
             };
             uint16_t TimeToSitdown; // 0x6B
             struct
             {
-#if !RCT2_IS_BIG_ENDIAN
                 uint8_t TimeToStand;   // 0x6B
                 uint8_t StandingFlags; // 0x6C
-#else
-                uint8_t StandingFlags; // 0x6C
-                uint8_t TimeToStand;   // 0x6B
-#endif
             };
         };
         uint8_t SpecialSprite;          // 0x6D
@@ -726,7 +716,7 @@ namespace OpenRCT2::RCT2
         uint32_t ItemStandardFlags; // 0xFC
         uint64_t GetItemFlags() const
         {
-            return ItemStandardFlags | (static_cast<uint64_t>(ItemExtraFlags) << 32);
+            return SWAP_IF_BE(ItemStandardFlags) | (static_cast<uint64_t>(SWAP_IF_BE(ItemExtraFlags)) << 32);
         }
     };
     static_assert(sizeof(Peep) == 0x100);

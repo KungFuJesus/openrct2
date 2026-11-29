@@ -329,7 +329,7 @@ namespace OpenRCT2
     {
         if (!IsTileLocationValid(tilePos))
         {
-            LOG_VERBOSE("Trying to access element outside of range");
+            LOG_VERBOSE("Trying to access element outside of range (%d, %d)", tilePos.x, tilePos.y);
             return nullptr;
         }
         return _tileIndex.GetFirstElementAt(tilePos);

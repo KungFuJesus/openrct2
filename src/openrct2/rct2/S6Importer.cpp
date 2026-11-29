@@ -89,6 +89,12 @@ namespace OpenRCT2::RCT2
     static void swapS6(S6Data &s6)
     {
 
+        for (auto& entry : s6.Objects)
+        {
+            entry.flags = SWAP_IF_BE(entry.flags);
+            entry.checksum = SWAP_IF_BE(entry.checksum);
+        }
+
         s6.ElapsedMonths = ByteSwapBE(s6.ElapsedMonths);
         s6.CurrentDay = ByteSwapBE(s6.CurrentDay);
         s6.ScenarioTicks = ByteSwapBE(s6.ScenarioTicks);
@@ -650,10 +656,11 @@ namespace OpenRCT2::RCT2
             park.entrances.clear();
             for (uint8_t i = 0; i < Limits::kMaxParkEntrances; i++)
             {
-                if (_s6.ParkEntranceX[i] != kLocationNull)
+                const auto entranceX = SWAP_IF_BE(_s6.ParkEntranceX[i]);
+                if (entranceX != kLocationNull)
                 {
                     CoordsXYZD entrance;
-                    entrance.x = SWAP_IF_BE(_s6.ParkEntranceX[i]);
+                    entrance.x = entranceX;
                     entrance.y = SWAP_IF_BE(_s6.ParkEntranceY[i]);
                     entrance.z = SWAP_IF_BE(_s6.ParkEntranceZ[i]);
                     entrance.direction = _s6.ParkEntranceDirection[i];
@@ -858,14 +865,14 @@ namespace OpenRCT2::RCT2
             // Pad046;
             dst->status = static_cast<RideStatus>(src->status);
 
-            dst->defaultNameNumber = src->nameArgumentsNumber;
-            if (IsUserStringID(src->name))
+            const auto name = SWAP_IF_BE(src->name);
+            if (IsUserStringID(name))
             {
-                dst->customName = GetUserString(src->name);
+                dst->customName = GetUserString(name);
             }
             else
             {
-                dst->defaultNameNumber = src->nameArgumentsNumber;
+                dst->defaultNameNumber = SWAP_IF_BE(src->nameArgumentsNumber);
             }
 
             if (src->overallView.IsNull())
@@ -1064,7 +1071,7 @@ namespace OpenRCT2::RCT2
 
             dst->price[1] = src->priceSecondary;
 
-            dst->reliability = src->reliability;
+            dst->reliability = SWAP_IF_BE(src->reliability);
             dst->unreliabilityFactor = src->unreliabilityFactor;
             dst->downtime = src->downtime;
             auto clampedInspectionInterval = std::clamp<uint8_t>(src->inspectionInterval, 0, EnumValue(RideInspection::never));
@@ -1759,7 +1766,8 @@ namespace OpenRCT2::RCT2
             int32_t peepOffset = staffId * Limits::kPatrolAreaSize;
             for (int32_t i = 0; i < Limits::kPatrolAreaSize; i++)
             {
-                if (_s6.PatrolAreas[peepOffset + i] == 0)
+                const auto patrolArea = SWAP_IF_BE(_s6.PatrolAreas[peepOffset + i]);
+                if (patrolArea == 0)
                 {
                     // No patrol for this area
                     continue;
@@ -1768,7 +1776,7 @@ namespace OpenRCT2::RCT2
                 // Loop over the bits of the uint32_t
                 for (int32_t j = 0; j < 32; j++)
                 {
-                    int8_t bit = (SWAP_IF_BE(_s6.PatrolAreas[peepOffset + i]) >> j) & 1;
+                    int8_t bit = (patrolArea >> j) & 1;
                     if (bit == 0)
                     {
                         // No patrol for this area
@@ -1837,7 +1845,7 @@ namespace OpenRCT2::RCT2
             dst->currentRide = RCT12RideIdToOpenRCT2RideId(src->CurrentRide);
             dst->currentRideStation = StationIndex::FromUnderlying(src->CurrentRideStation);
             dst->currentTrain = src->CurrentTrain;
-            dst->timeToSitdown = src->TimeToSitdown;
+            dst->timeToSitdown = SWAP_IF_BE(src->TimeToSitdown);
             dst->specialSprite = src->SpecialSprite;
             dst->animationType = static_cast<PeepAnimationType>(src->AnimationType);
             dst->nextAnimationType = static_cast<PeepAnimationType>(src->NextAnimationType);
@@ -1849,7 +1857,7 @@ namespace OpenRCT2::RCT2
             dst->interactionRideIndex = RCT12RideIdToOpenRCT2RideId(src->InteractionRideIndex);
             dst->peepId = src->Id;
             dst->pathCheckOptimisation = src->PathCheckOptimisation;
-            dst->peepFlags.holder = src->PeepFlags;
+            dst->peepFlags.holder = SWAP_IF_BE(src->PeepFlags);
             if (isNullLocation(src->PathfindGoal))
             {
                 dst->pathfindGoal.setNull();
@@ -1945,14 +1953,16 @@ namespace OpenRCT2::RCT2
         void ImportEntityCommonProperties(EntityBase* dst, const RCT12EntityBase* src)
         {
             dst->type = GetEntityTypeFromRCT2Sprite(src);
+            // EntityIndex is normalised to the entity array position before ImportEntity is called.
             dst->id = EntityId::FromUnderlying(src->EntityIndex);
-            dst->x = src->x;
-            dst->y = src->y;
-            dst->z = src->z;
+            dst->x = SWAP_IF_BE(src->x);
+            dst->y = SWAP_IF_BE(src->y);
+            dst->z = SWAP_IF_BE(src->z);
             dst->spriteData.width = src->SpriteWidth;
             dst->spriteData.heightMin = src->SpriteHeightNegative;
             dst->spriteData.heightMax = src->SpriteHeightPositive;
-            dst->spriteData.spriteRect = ScreenRect(src->SpriteLeft, src->SpriteTop, src->SpriteRight, src->SpriteBottom);
+            dst->spriteData.spriteRect = ScreenRect(SWAP_IF_BE(src->SpriteLeft), SWAP_IF_BE(src->SpriteTop),
+                                                    SWAP_IF_BE(src->SpriteRight), SWAP_IF_BE(src->SpriteBottom));
             dst->orientation = src->EntityDirection;
         }
 
@@ -2120,16 +2130,16 @@ namespace OpenRCT2::RCT2
         dst->SubType = ::Vehicle::Type(src->Type);
         dst->pitch = src->pitch;
         dst->roll = src->roll;
-        dst->remaining_distance = src->RemainingDistance;
-        dst->velocity = src->Velocity;
-        dst->acceleration = src->Acceleration;
+        dst->remaining_distance = SWAP_IF_BE(src->RemainingDistance);
+        dst->velocity = SWAP_IF_BE(src->Velocity);
+        dst->acceleration = SWAP_IF_BE(src->Acceleration);
         dst->ride = RideId::FromUnderlying(src->Ride);
         dst->vehicle_type = src->VehicleType;
         dst->colours.Body = static_cast<Drawing::Colour>(src->Colours.BodyColour);
         dst->colours.Trim = static_cast<Drawing::Colour>(src->Colours.TrimColour);
         dst->colours.Tertiary = static_cast<Drawing::Colour>(src->ColoursExtended);
-        dst->track_progress = src->TrackProgress;
-        dst->TrackLocation = { src->TrackX, src->TrackY, src->TrackZ };
+        dst->track_progress = SWAP_IF_BE(src->TrackProgress);
+        dst->TrackLocation = { SWAP_IF_BE(src->TrackX), SWAP_IF_BE(src->TrackY), SWAP_IF_BE(src->TrackZ) };
         if (src->BoatLocation.IsNull() || static_cast<RideMode>(ride.mode) != RideMode::boatHire
             || src->Status != static_cast<uint8_t>(::Vehicle::Status::travellingBoat))
         {
@@ -2165,9 +2175,9 @@ namespace OpenRCT2::RCT2
             dst->SetTrackType(TrackElemType::flat);
         }
 
-        dst->next_vehicle_on_train = EntityId::FromUnderlying(src->NextVehicleOnTrain);
-        dst->prev_vehicle_on_ride = EntityId::FromUnderlying(src->PrevVehicleOnRide);
-        dst->next_vehicle_on_ride = EntityId::FromUnderlying(src->NextVehicleOnRide);
+        dst->next_vehicle_on_train = EntityId::FromUnderlying(SWAP_IF_BE(src->NextVehicleOnTrain));
+        dst->prev_vehicle_on_ride = EntityId::FromUnderlying(SWAP_IF_BE(src->PrevVehicleOnRide));
+        dst->next_vehicle_on_ride = EntityId::FromUnderlying(SWAP_IF_BE(src->NextVehicleOnRide));
         dst->var_44 = src->Var44;
         dst->mass = src->Mass;
         dst->flags.holder = src->UpdateFlags;
@@ -2201,12 +2211,12 @@ namespace OpenRCT2::RCT2
         dst->sound2_id = static_cast<Audio::SoundId>(src->Sound2Id);
         dst->sound2_volume = src->Sound2Volume;
         dst->dopplerShift = src->SoundVectorFactor;
-        dst->time_waiting = src->TimeWaiting;
+        dst->time_waiting = SWAP_IF_BE(src->TimeWaiting);
         dst->speed = src->Speed;
         dst->powered_acceleration = src->PoweredAcceleration;
         dst->CollisionDetectionTimer = src->CollisionDetectionTimer;
         dst->animation_frame = src->AnimationFrame;
-        dst->animationState = src->AnimationState;
+        dst->animationState = SWAP_IF_BE(src->AnimationState);
         dst->scream_sound_id = static_cast<Audio::SoundId>(src->ScreamSoundId);
         dst->TrackSubposition = VehicleTrackSubposition{ src->TrackSubposition };
         dst->NumLaps = src->NumLaps;

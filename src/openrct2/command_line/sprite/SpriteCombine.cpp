@@ -8,6 +8,7 @@
  *****************************************************************************/
 
 #include "../../core/FileStream.h"
+#include "../../core/Endianness.h"
 #include "SpriteCommands.h"
 
 #include <cstdint>
@@ -38,18 +39,37 @@ namespace OpenRCT2::CommandLine::Sprite
         header.totalSize = fileDataSize;
         FileStream outputStream(outputPath, FileMode::write);
 
-        outputStream.Write(&header, sizeof(G1Header));
+        auto encodedHeader = header;
+        encodedHeader.numEntries = SWAP_IF_BE(encodedHeader.numEntries);
+        encodedHeader.totalSize = SWAP_IF_BE(encodedHeader.totalSize);
+        outputStream.Write(&encodedHeader, sizeof(encodedHeader));
         auto g1Elements32 = std::make_unique<StoredG1Element[]>(numEntries);
         fileHeader.Read(g1Elements32.get(), numEntries * sizeof(StoredG1Element));
         for (uint32_t i = 0; i < numEntries; i++)
         {
+            g1Elements32[i].offset = SWAP_IF_BE(g1Elements32[i].offset);
+            g1Elements32[i].width = SWAP_IF_BE(g1Elements32[i].width);
+            g1Elements32[i].height = SWAP_IF_BE(g1Elements32[i].height);
+            g1Elements32[i].xOffset = SWAP_IF_BE(g1Elements32[i].xOffset);
+            g1Elements32[i].yOffset = SWAP_IF_BE(g1Elements32[i].yOffset);
+            g1Elements32[i].flags.holder = SWAP_IF_BE(g1Elements32[i].flags.holder);
+            g1Elements32[i].zoomedOffset = SWAP_IF_BE(g1Elements32[i].zoomedOffset);
+
             // RCT1 used zoomed offsets that counted from the beginning of the file, rather than from the current sprite.
             if (g1Elements32[i].flags.has(G1Flag::hasZoomSprite))
             {
                 g1Elements32[i].zoomedOffset = i - g1Elements32[i].zoomedOffset;
             }
 
-            outputStream.Write(&g1Elements32[i], sizeof(StoredG1Element));
+            auto encodedEntry = g1Elements32[i];
+            encodedEntry.offset = SWAP_IF_BE(encodedEntry.offset);
+            encodedEntry.width = SWAP_IF_BE(encodedEntry.width);
+            encodedEntry.height = SWAP_IF_BE(encodedEntry.height);
+            encodedEntry.xOffset = SWAP_IF_BE(encodedEntry.xOffset);
+            encodedEntry.yOffset = SWAP_IF_BE(encodedEntry.yOffset);
+            encodedEntry.flags.holder = SWAP_IF_BE(encodedEntry.flags.holder);
+            encodedEntry.zoomedOffset = SWAP_IF_BE(encodedEntry.zoomedOffset);
+            outputStream.Write(&encodedEntry, sizeof(encodedEntry));
         }
 
         std::vector<uint8_t> data;

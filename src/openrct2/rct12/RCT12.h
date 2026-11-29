@@ -12,6 +12,7 @@
 // Structures shared between both RCT1 and RCT2.
 
 #include "../core/FlagHolder.hpp"
+#include "../core/Endianness.h"
 #include "../core/Money.hpp"
 #include "../drawing/Colour.h"
 #include "../entity/JumpingFountain.h"

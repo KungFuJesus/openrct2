@@ -9,6 +9,7 @@
 
 #include "Crypt.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstring>
@@ -30,7 +31,10 @@ private:
         if (_remLen > 0)
         {
             uint64_t temp{};
-            std::memcpy(&temp, _rem, _remLen);
+            for (size_t i = 0; i < _remLen; i++)
+            {
+                temp |= static_cast<uint64_t>(_rem[i]) << (i * 8);
+            }
             _data ^= temp;
             _data *= kPrime;
             _remLen = 0;
@@ -49,25 +53,31 @@ public:
         if (dataLen == 0)
             return this;
 
-        auto src = reinterpret_cast<const uint64_t*>(data);
+        auto src = static_cast<const uint8_t*>(data);
         if (_remLen > 0)
         {
             // We have remainder, so fill rest of it with bytes from src
-            auto fillLen = sizeof(uint64_t) - _remLen;
+            auto fillLen = std::min(sizeof(_rem) - _remLen, dataLen);
             assert(_remLen + fillLen <= sizeof(uint64_t));
             std::memcpy(_rem + _remLen, src, fillLen);
-            src = reinterpret_cast<const uint64_t*>(reinterpret_cast<const uint8_t*>(src) + fillLen);
+            src += fillLen;
             _remLen += fillLen;
             dataLen -= fillLen;
-            ProcessRemainder();
+            if (_remLen == sizeof(_rem))
+                ProcessRemainder();
         }
 
         // Process every block of 8 bytes
         while (dataLen >= sizeof(uint64_t))
         {
-            auto temp = *src++;
+            uint64_t temp{};
+            for (size_t i = 0; i < sizeof(uint64_t); i++)
+            {
+                temp |= static_cast<uint64_t>(src[i]) << (i * 8);
+            }
             _data ^= temp;
             _data *= kPrime;
+            src += sizeof(uint64_t);
             dataLen -= sizeof(uint64_t);
         }
 
@@ -85,7 +95,10 @@ public:
         ProcessRemainder();
 
         Result res;
-        std::memcpy(res.data(), &_data, sizeof(_data));
+        for (size_t i = 0; i < sizeof(_data); i++)
+        {
+            res[i] = static_cast<uint8_t>(_data >> (i * 8));
+        }
         return res;
     }
 };

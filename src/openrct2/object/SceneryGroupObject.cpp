@@ -43,7 +43,7 @@ namespace OpenRCT2
         stream->Seek(1, StreamSeekOrigin::current); // Pad107;
         _legacyType.priority = stream->ReadValue<uint8_t>();
         stream->Seek(1, StreamSeekOrigin::current); // Pad109;
-        _legacyType.entertainer_costumes = stream->ReadValue<uint32_t>();
+        _legacyType.entertainer_costumes = SWAP_IF_BE(stream->ReadValue<uint32_t>());
 
         GetStringTable().Read(context, stream, ObjectStringID::name);
         _items = ReadItems(stream);

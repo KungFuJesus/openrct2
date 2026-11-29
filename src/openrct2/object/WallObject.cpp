@@ -35,7 +35,7 @@ namespace OpenRCT2
         auto flags2 = combinedFlagsAndDoorSound &= ~kFlags2DoorSoundMask;
         _legacyType.flags2.holder = flags2;
         _legacyType.doorSound = static_cast<Audio::DoorSoundType>(doorSound);
-        _legacyType.price = stream->ReadValue<money16>();
+        _legacyType.price = SWAP_IF_BE(stream->ReadValue<money16>());
         _legacyType.scenery_tab_id = kObjectEntryIndexNull;
         stream->Seek(1, StreamSeekOrigin::current);
         _legacyType.scrolling_mode = stream->ReadValue<uint8_t>();

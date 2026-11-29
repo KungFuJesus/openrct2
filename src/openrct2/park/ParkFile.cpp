@@ -170,6 +170,12 @@ namespace OpenRCT2
         }
     }
 
+    static void swapRCTObjectEntry(RCTObjectEntry& entry)
+    {
+        entry.flags = SWAP_IF_BE(entry.flags);
+        entry.checksum = SWAP_IF_BE(entry.checksum);
+    }
+
     class ParkFile
     {
     public:
@@ -431,6 +437,7 @@ namespace OpenRCT2
                                     {
                                         RCTObjectEntry datEntry;
                                         cs.read(&datEntry, sizeof(datEntry));
+                                        swapRCTObjectEntry(datEntry);
                                         ObjectEntryDescriptor desc(datEntry);
                                         if (version < kFixedObsoleteFootpathsVersion && datEntry.GetType() == ObjectType::paths)
                                         {
@@ -605,7 +612,9 @@ namespace OpenRCT2
                                 else
                                 {
                                     cs.write(kDescriptorDat);
-                                    cs.write(&entry.Entry, sizeof(RCTObjectEntry));
+                                    auto datEntry = entry.Entry;
+                                    swapRCTObjectEntry(datEntry);
+                                    cs.write(&datEntry, sizeof(datEntry));
                                 }
                             }
                             else
@@ -929,6 +938,7 @@ namespace OpenRCT2
                         {
                             RCTObjectEntry entry;
                             cs.read(&entry, sizeof(entry));
+                            swapRCTObjectEntry(entry);
                             auto size = cs.read<uint32_t>();
                             std::vector<uint8_t> data;
                             data.resize(size);
@@ -975,7 +985,9 @@ namespace OpenRCT2
                         if (String::iequals(extension, ".dat"))
                         {
                             cs.write(kDescriptorDat);
-                            cs.write(&ori->ObjectEntry, sizeof(RCTObjectEntry));
+                            auto datEntry = ori->ObjectEntry;
+                            swapRCTObjectEntry(datEntry);
+                            cs.write(&datEntry, sizeof(datEntry));
                         }
                         else if (String::iequals(extension, ".parkobj"))
                         {

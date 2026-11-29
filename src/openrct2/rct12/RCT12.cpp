@@ -499,17 +499,17 @@ bool RCT12TrackElement::BlockBrakeClosed() const
 
 bool RCT12ResearchItem::IsInventedEndMarker() const
 {
-    return RawValue == kRCT12ResearchedItemsSeparator;
+    return SWAP_IF_BE(RawValue) == kRCT12ResearchedItemsSeparator;
 }
 
 bool RCT12ResearchItem::IsUninventedEndMarker() const
 {
-    return RawValue == kRCT12ResearchedItemsEnd;
+    return SWAP_IF_BE(RawValue) == kRCT12ResearchedItemsEnd;
 }
 
 bool RCT12ResearchItem::IsRandomEndMarker() const
 {
-    return RawValue == kRCT12ResearchedItemsEnd2;
+    return SWAP_IF_BE(RawValue) == kRCT12ResearchedItemsEnd2;
 }
 
 ObjectEntryIndex RCTEntryIndexToOpenRCT2EntryIndex(const RCT12ObjectEntryIndex index)
@@ -860,7 +860,7 @@ ResearchItem RCT12ResearchItem::ToResearchItem() const
     else
     {
         newResearchItem.type = Research::EntryType{ Type };
-        newResearchItem.entryIndex = RCTEntryIndexToOpenRCT2EntryIndex(EntryIndex);
+        newResearchItem.entryIndex = RCTEntryIndexToOpenRCT2EntryIndex(SWAP_IF_BE(EntryIndex));
         newResearchItem.flags = Flags;
         newResearchItem.category = static_cast<ResearchCategory>(Category);
         if (newResearchItem.type == Research::EntryType::ride)

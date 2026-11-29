@@ -76,6 +76,15 @@ public:
     void Initialise() override
     {
         _sdlRenderer = SDL_CreateRenderer(_window, -1, SDL_RENDERER_ACCELERATED | (_useVsync ? SDL_RENDERER_PRESENTVSYNC : 0));
+        if (_sdlRenderer == nullptr)
+        {
+            LOG_WARNING("Unable to create accelerated SDL renderer: %s; trying software rendering", SDL_GetError());
+            _sdlRenderer = SDL_CreateRenderer(_window, -1, SDL_RENDERER_SOFTWARE);
+            if (_sdlRenderer == nullptr)
+            {
+                LOG_WARNING("Unable to create software SDL renderer: %s", SDL_GetError());
+            }
+        }
     }
 
     void SetVSync(bool vsync) override
@@ -105,14 +114,23 @@ public:
         if (_screenTexture != nullptr)
         {
             SDL_DestroyTexture(_screenTexture);
+            _screenTexture = nullptr;
         }
         SDL_FreeFormat(_screenTextureFormat);
+        _screenTextureFormat = nullptr;
+
+        if (_sdlRenderer == nullptr)
+        {
+            X8DrawingEngine::Resize(width, height);
+            return;
+        }
 
         SDL_RendererInfo rendererInfo = {};
         int32_t result = SDL_GetRendererInfo(_sdlRenderer, &rendererInfo);
         if (result < 0)
         {
             LOG_WARNING("HWDisplayDrawingEngine::Resize error: %s", SDL_GetError());
+            X8DrawingEngine::Resize(width, height);
             return;
         }
         uint32_t pixelFormat = SDL_PIXELFORMAT_UNKNOWN;
@@ -235,6 +253,11 @@ protected:
 private:
     void Display()
     {
+        if (_sdlRenderer == nullptr || _screenTexture == nullptr)
+        {
+            return;
+        }
+
         auto* viewport = WindowGetViewport(WindowGetMain());
 
         if (Config::Get().general.enableLightFx && viewport != nullptr)

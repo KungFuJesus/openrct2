@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "../core/Endianness.h"
 #include "../localisation/StringIdType.h"
 #include "../object/ObjectTypes.h"
 #include "../ride/RideTypes.h"
@@ -54,9 +55,15 @@ struct ResearchItem
         uint32_t rawValue;
         struct
         {
+#if !RCT2_IS_BIG_ENDIAN
             OpenRCT2::ObjectEntryIndex entryIndex;
             uint8_t baseRideType;
             OpenRCT2::Research::EntryType type; // 0: scenery entry, 1: ride entry
+#else
+            OpenRCT2::Research::EntryType type;
+            uint8_t baseRideType;
+            OpenRCT2::ObjectEntryIndex entryIndex;
+#endif
         };
     };
     uint8_t flags;
@@ -80,9 +87,15 @@ struct ResearchItem
     ResearchItem(
         OpenRCT2::Research::EntryType _type, OpenRCT2::ObjectEntryIndex _entryIndex, uint8_t _baseRideType,
         ResearchCategory _category, uint8_t _flags)
+#if !RCT2_IS_BIG_ENDIAN
         : entryIndex(_entryIndex)
         , baseRideType(_baseRideType)
         , type(_type)
+#else
+        : type(_type)
+        , baseRideType(_baseRideType)
+        , entryIndex(_entryIndex)
+#endif
         , flags(_flags)
         , category(_category)
     {

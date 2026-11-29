@@ -384,8 +384,9 @@ static void ReadAndConvertGxDat(IStream* stream, size_t count, bool is_rctc, G1E
             elements[i].xOffset = SWAP_IF_BE(src.xOffset);
             elements[i].yOffset = SWAP_IF_BE(src.yOffset);
             elements[i].flags = src.flags;
+            elements[i].flags.holder = SWAP_IF_BE(elements[i].flags.holder);
 
-            if (src.flags.has(G1Flag::hasZoomSprite))
+            if (elements[i].flags.has(G1Flag::hasZoomSprite))
             {
                 elements[i].zoomedOffset = static_cast<int32_t>(
                     i - rctc_to_rct2_index(rctc - SWAP_IF_BE(src.zoomedOffset)));
@@ -424,6 +425,7 @@ static void ReadAndConvertGxDat(IStream* stream, size_t count, bool is_rctc, G1E
             elements[i].xOffset = SWAP_IF_BE(src.xOffset);
             elements[i].yOffset = SWAP_IF_BE(src.yOffset);
             elements[i].flags = src.flags;
+            elements[i].flags.holder = SWAP_IF_BE(elements[i].flags.holder);
             elements[i].zoomedOffset = SWAP_IF_BE(src.zoomedOffset);
         }
     }
@@ -594,6 +596,22 @@ static bool GfxLoadOpenRCT2Gx(std::string filename, Gx& target, size_t expectedN
         target.header.numEntries = SWAP_IF_BE(target.header.numEntries);
         target.header.totalSize = SWAP_IF_BE(target.header.totalSize);
 
+        const auto remainingBytes = fs.GetLength() - fs.GetPosition();
+        const auto maxEntries = remainingBytes / sizeof(StoredG1Element);
+        if (target.header.numEntries > maxEntries)
+        {
+            throw std::runtime_error(
+                "Invalid " + filename + " header: " + std::to_string(target.header.numEntries) + " entries exceed "
+                + std::to_string(maxEntries) + " entries available in the file");
+        }
+        const auto elementHeaderBytes = static_cast<uint64_t>(target.header.numEntries) * sizeof(StoredG1Element);
+        if (target.header.totalSize > remainingBytes - elementHeaderBytes)
+        {
+            throw std::runtime_error(
+                "Invalid " + filename + " header: data size " + std::to_string(target.header.totalSize) + " exceeds "
+                + std::to_string(remainingBytes - elementHeaderBytes) + " bytes available in the file");
+        }
+
         // Read element headers
         target.elements.resize(target.header.numEntries);
         ReadAndConvertGxDat(&fs, target.header.numEntries, false, target.elements.data());
@@ -639,7 +657,7 @@ static bool GfxLoadOpenRCT2Gx(std::string filename, Gx& target, size_t expectedN
         target.elements.clear();
         target.elements.shrink_to_fit();
 
-        LOG_FATAL("Unable to load %s graphics", filename.c_str());
+        LOG_FATAL("Unable to load %s graphics: %s", filename.c_str(), ex.what());
         if (!gOpenRCT2Headless)
         {
             auto& uiContext = GetContext()->GetUiContext();
