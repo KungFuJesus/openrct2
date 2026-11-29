@@ -202,11 +202,12 @@ namespace OpenRCT2::Drawing
         std::vector<uint8_t> buffer((size.height * 2) + (size.width * size.height * 16));
 
         std::fill_n(buffer.data(), (size.height * 2) + (size.width * size.height * 16), 0x00);
-        auto yOffsets = reinterpret_cast<uint16_t*>(buffer.data());
         auto dst = buffer.data() + (size.height * 2);
         for (auto y = 0; y < size.height; y++)
         {
-            yOffsets[y] = static_cast<uint16_t>(dst - buffer.data());
+            const auto yOffset = static_cast<uint16_t>(dst - buffer.data());
+            buffer[y * 2] = static_cast<uint8_t>(yOffset);
+            buffer[y * 2 + 1] = static_cast<uint8_t>(yOffset >> 8);
 
             auto previousCode = static_cast<RLECode*>(nullptr);
             auto currentCode = reinterpret_cast<RLECode*>(dst);

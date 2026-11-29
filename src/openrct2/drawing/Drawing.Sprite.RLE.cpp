@@ -10,6 +10,8 @@
 #include "Drawing.Sprite.h"
 #include "RenderTarget.h"
 
+#include "../core/Endianness.h"
+
 #include <cassert>
 #include <cstring>
 
@@ -34,6 +36,7 @@ static void FASTCALL DrawRLESpriteMagnify(RenderTarget& rt, const DrawSpriteArgs
         const int32_t rowNum = zoom.ApplyTo(srcY + y);
         uint16_t lineOffset;
         std::memcpy(&lineOffset, &imgData[rowNum * sizeof(uint16_t)], sizeof(uint16_t));
+        lineOffset = SWAP_IF_BE(lineOffset);
         const uint8_t* data8 = imgData + lineOffset;
 
         bool lastDataForLine = false;
