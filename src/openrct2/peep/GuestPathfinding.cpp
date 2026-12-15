@@ -451,7 +451,7 @@ namespace OpenRCT2::PathFinding
                     const auto* pathElement = tileElement->asPath();
                     if (!FootpathIsZAndDirectionValid(*pathElement, loc.z, chosenDirection))
                         continue;
-                    if (tileElement->asPath()->isWide())
+                    if (pathElement->isWide())
                         return PathSearchResult::wide;
 
                     uint8_t edges = PathGetPermittedEdges(ignoreBanners, pathElement);
@@ -467,9 +467,9 @@ namespace OpenRCT2::PathFinding
                         if (edges != 0)
                             return PathSearchResult::junction;
 
-                        if (tileElement->asPath()->isSloped())
+                        if (pathElement->isSloped())
                         {
-                            if (tileElement->asPath()->getSlopeDirection() == dir)
+                            if (pathElement->getSlopeDirection() == dir)
                             {
                                 loc.z += 2;
                             }
@@ -719,10 +719,11 @@ namespace OpenRCT2::PathFinding
     {
         PathSearchResult searchResult = PathSearchResult::failed;
 
-        bool currentElementIsWide = currentTileElement->asPath()->isWide();
+        const auto* currentPathElement = currentTileElement->asPath();
+        const Staff* staff = peep.as<Staff>();
+        bool currentElementIsWide = currentPathElement->isWide();
         if (currentElementIsWide)
         {
-            const Staff* staff = peep.as<Staff>();
             if (staff != nullptr && staff->canIgnoreWideFlag(loc.toCoordsXYZ(), currentTileElement))
                 currentElementIsWide = false;
         }
@@ -742,7 +743,6 @@ namespace OpenRCT2::PathFinding
         }
 
         bool nextInPatrolArea = inPatrolArea;
-        auto* staff = peep.as<Staff>();
         if (staff != nullptr && staff->isMechanic())
         {
             nextInPatrolArea = staff->isLocationInPatrol(loc.toCoordsXY());
@@ -773,6 +773,7 @@ namespace OpenRCT2::PathFinding
                 continue;
 
             RideId rideIndex = RideId::GetNull();
+            PathElement* pathElement = nullptr;
             switch (tileElement->getType())
             {
                 case TileElementType::track:
@@ -837,7 +838,7 @@ namespace OpenRCT2::PathFinding
                     break;
                 case TileElementType::path:
                 {
-                    const auto* pathElement = tileElement->asPath();
+                    pathElement = tileElement->asPath();
                     /* For peeps heading for a ride with a queue, the goal is the last
                      * queue path.
                      * Otherwise, peeps walk on path tiles to get to the goal. */
@@ -988,8 +989,8 @@ namespace OpenRCT2::PathFinding
             /* At this point the map element is a non-wide path.*/
 
             /* Get all the permitted_edges of the map element. */
-            Guard::Assert(tileElement->asPath() != nullptr);
-            uint32_t edges = PathGetPermittedEdges(staff != nullptr, tileElement->asPath());
+            Guard::Assert(pathElement != nullptr);
+            uint32_t edges = PathGetPermittedEdges(staff != nullptr, pathElement);
 
             LogPathfinding(
                 &peep, "Path element at %d,%d,%d; Steps: %u; Edges (0123):%d%d%d%d; Reverse: %d", loc.x >> 5, loc.y >> 5, loc.z,
@@ -1047,7 +1048,7 @@ namespace OpenRCT2::PathFinding
             {
                 /* Check if this is a thin junction. And perform additional
                  * necessary checks. */
-                isThinJunction = PathIsThinJunction(tileElement->asPath(), loc);
+                isThinJunction = PathIsThinJunction(pathElement, loc);
 
                 if (isThinJunction)
                 {
@@ -1155,7 +1156,7 @@ namespace OpenRCT2::PathFinding
                 uint8_t savedNumJunctions = state.junctionCount;
 
                 uint8_t height = loc.z;
-                if (tileElement->asPath()->isSloped() && tileElement->asPath()->getSlopeDirection() == nextTestEdge)
+                if (pathElement->isSloped() && pathElement->getSlopeDirection() == nextTestEdge)
                 {
                     height += 2;
                 }
