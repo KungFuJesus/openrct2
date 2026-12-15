@@ -16,6 +16,7 @@
 #include "StringIdType.h"
 
 #include <array>
+#include <bit>
 #include <cstring>
 
 namespace OpenRCT2
@@ -119,7 +120,12 @@ namespace OpenRCT2
             {
                 convertedValue = reinterpret_cast<uint64_t>(value);
             }
-            std::memcpy(CurrentBuf, &convertedValue, sizeof(TSpecified));
+            const auto* valueBytes = reinterpret_cast<const uint8_t*>(&convertedValue);
+            if constexpr (std::endian::native == std::endian::big)
+            {
+                valueBytes += sizeof(convertedValue) - sizeof(TSpecified);
+            }
+            std::memcpy(CurrentBuf, valueBytes, sizeof(TSpecified));
             Increment(sizeof(TSpecified));
             return *this;
         }
