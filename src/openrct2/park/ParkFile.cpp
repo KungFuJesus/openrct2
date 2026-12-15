@@ -132,6 +132,7 @@ namespace OpenRCT2
                 break;
             case TileElementType::track:
                 trkEl = te.asTrack();
+                trkEl->setTrackType(ByteSwapBE(trkEl->getTrackType()));
                 trkEl->setRideIndex(RideId::FromUnderlying(ByteSwapBE(trkEl->getRideIndex().ToUnderlying())));
                 trkEl->setRideType(ByteSwapBE(trkEl->getRideType()));
                 if (trkEl->getRideType() == RIDE_TYPE_MAZE) {
