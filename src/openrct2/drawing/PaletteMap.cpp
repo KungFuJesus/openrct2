@@ -33,16 +33,6 @@ namespace OpenRCT2::Drawing
         return PaletteMap(_defaultPaletteMapping);
     }
 
-    PaletteIndex& PaletteMap::operator[](size_t index)
-    {
-        return _data[index];
-    }
-
-    PaletteIndex PaletteMap::operator[](size_t index) const
-    {
-        return _data[index];
-    }
-
     PaletteIndex PaletteMap::Blend(PaletteIndex src, PaletteIndex dst) const
     {
         const auto srcValue = EnumValue(src);
