@@ -114,9 +114,9 @@ namespace OpenRCT2
         {
             uint32_t content;
             ImageId image{};
-            StringId text;
             const utf8* string;
         };
+        StringId text{ kStringIdNone };
         StringId tooltip{ kStringIdNone };
 
         // New properties
@@ -137,6 +137,7 @@ namespace OpenRCT2
             this->type = widgetType;
             this->colour = EnumValue(colour_);
             this->content = content_;
+            this->text = static_cast<StringId>(content_);
             this->tooltip = tooltip_;
         }
 

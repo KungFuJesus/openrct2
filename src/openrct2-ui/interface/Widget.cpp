@@ -339,7 +339,7 @@ namespace OpenRCT2::Ui
         // Get the widget
         const auto& widget = w.widgets[widgetIndex];
 
-        if (widget.text == kStringIdNone)
+        if (!widget.flags.has(WidgetFlag::textIsString) && widget.text == kStringIdNone)
             return;
 
         auto colour = w.colours[widget.colour];
@@ -392,7 +392,7 @@ namespace OpenRCT2::Ui
         // Get the widget
         const auto& widget = w.widgets[widgetIndex];
 
-        if (widget.text == kStringIdNone || widget.content == kWidgetContentEmpty)
+        if (!widget.flags.has(WidgetFlag::textIsString) && widget.text == kStringIdNone)
             return;
 
         auto colour = w.colours[widget.colour];
@@ -1031,7 +1031,7 @@ namespace OpenRCT2::Ui
         auto* textInput = Windows::GetTextboxSession();
         if (!active || textInput == nullptr || textInput->Buffer == nullptr)
         {
-            if (widget.text != 0)
+            if (widget.string != nullptr)
             {
                 u8string wrappedString;
                 wrapString(widget.string, bottomRight.x - topLeft.x - 5, FontStyle::medium, &wrappedString, nullptr);

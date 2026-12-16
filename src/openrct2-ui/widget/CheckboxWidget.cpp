@@ -48,7 +48,7 @@ namespace OpenRCT2::Ui::Widgets
         }
 
         // draw the text
-        if (widget.text == kStringIdNone)
+        if (!widget.flags.has(WidgetFlag::textIsString) && widget.text == kStringIdNone)
             return;
 
         auto stringId = widget.text;
