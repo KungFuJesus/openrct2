@@ -60,7 +60,10 @@ namespace OpenRCT2
 
         void remove();
 
-        TileElementType getType() const;
+        TileElementType getType() const
+        {
+            return static_cast<TileElementType>((type & kTileElementTypeMask) >> 2);
+        }
         void setType(TileElementType newType);
 
         Direction getDirection() const;

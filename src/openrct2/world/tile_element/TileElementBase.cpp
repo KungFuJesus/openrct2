@@ -23,11 +23,6 @@
 
 namespace OpenRCT2
 {
-    TileElementType TileElementBase::getType() const
-    {
-        return static_cast<TileElementType>((this->type & kTileElementTypeMask) >> 2);
-    }
-
     void TileElementBase::setType(TileElementType newType)
     {
         this->type &= ~kTileElementTypeMask;

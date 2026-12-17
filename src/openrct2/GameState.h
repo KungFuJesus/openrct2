@@ -96,7 +96,16 @@ namespace OpenRCT2
         CheatsState cheats;
     };
 
-    GameState_t& getGameState();
+    namespace GameStateDetail
+    {
+        extern GameState_t* CurrentGameState;
+    }
+
+    inline GameState_t& getGameState()
+    {
+        return *GameStateDetail::CurrentGameState;
+    }
+
     void swapGameState(std::unique_ptr<GameState_t>& otherState);
 
     void gameStateInitAll(GameState_t& gameState, const TileCoordsXY& mapSize);
