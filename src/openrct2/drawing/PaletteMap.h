@@ -62,6 +62,11 @@ namespace OpenRCT2::Drawing
             return _data[index];
         }
 
+        inline const PaletteIndex* data() const
+        {
+            return _data.data();
+        }
+
         PaletteIndex Blend(PaletteIndex src, PaletteIndex dst) const;
         void Copy(PaletteIndex dstIndex, const PaletteMap& src, PaletteIndex srcIndex, size_t length);
     };

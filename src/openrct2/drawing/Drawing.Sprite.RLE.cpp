@@ -18,9 +18,46 @@
 using namespace OpenRCT2::Drawing;
 
 template<DrawBlendOp TBlendOp>
+static inline bool BlitRLEPixel(
+    const PaletteIndex* src, PaletteIndex* dst, const PaletteIndex* paletteMapData)
+{
+    // RLE encodes transparent pixels as gaps between runs, so run payloads only
+    // contain opaque source pixels. A palette map can still map a pixel to transparent.
+    assert(*src != PaletteIndex::transparent);
+
+    PaletteIndex pixel;
+    if constexpr ((TBlendOp & kBlendSrc) != 0 && (TBlendOp & kBlendDst) != 0)
+    {
+        const auto srcValue = EnumValue(*src);
+        const auto dstValue = EnumValue(*dst);
+        pixel = paletteMapData[(static_cast<size_t>(srcValue) - 1) * 256 + dstValue];
+    }
+    else if constexpr ((TBlendOp & kBlendSrc) != 0)
+    {
+        pixel = paletteMapData[EnumValue(*src)];
+    }
+    else if constexpr ((TBlendOp & kBlendDst) != 0)
+    {
+        pixel = paletteMapData[EnumValue(*dst)];
+    }
+    else
+    {
+        pixel = *src;
+    }
+
+    if constexpr ((TBlendOp & kBlendTransparent) && (TBlendOp & (kBlendSrc | kBlendDst)))
+    {
+        if (pixel == PaletteIndex::transparent)
+            return false;
+    }
+
+    *dst = pixel;
+    return true;
+}
+
+template<DrawBlendOp TBlendOp>
 static void FASTCALL DrawRLESpriteMagnify(RenderTarget& rt, const DrawSpriteArgs& args)
 {
-    auto& paletteMap = args.PalMap;
     auto imgData = args.SourceImage.offset;
     auto* dst = reinterpret_cast<PaletteIndex*>(args.DestinationBits);
     auto srcX = args.SrcX;
@@ -29,6 +66,7 @@ static void FASTCALL DrawRLESpriteMagnify(RenderTarget& rt, const DrawSpriteArgs
     auto height = args.Height;
     auto zoom = rt.zoom_level;
     auto dstLineWidth = rt.LineStride();
+    const auto* paletteMapData = args.PalMap.data();
 
     for (int32_t y = 0; y < height; y++)
     {
@@ -55,7 +93,8 @@ static void FASTCALL DrawRLESpriteMagnify(RenderTarget& rt, const DrawSpriteArgs
                 numPixels &= 0x7F;
             }
             if (pixelRunStart <= colNum && colNum < pixelRunStart + numPixels)
-                BlitPixel<TBlendOp>(reinterpret_cast<const PaletteIndex*>(data8 + colNum - pixelRunStart), dst, paletteMap);
+                BlitRLEPixel<TBlendOp>(
+                    reinterpret_cast<const PaletteIndex*>(data8 + colNum - pixelRunStart), dst, paletteMapData);
             dst++;
         }
 
@@ -145,10 +184,30 @@ static void FASTCALL DrawRLESpriteMinify(RenderTarget& rt, const DrawSpriteArgs&
             }
             else
             {
-                auto& paletteMap = args.PalMap;
+                const auto* paletteMapData = args.PalMap.data();
+                // Process a small group at a time. This cuts down the loop control work and
+                // exposes independent palette lookups to scalar CPUs that can overlap loads.
+                constexpr int32_t pixelsPerIteration = 4;
+                const auto pixelsPerGroup = zoom * pixelsPerIteration;
+                while (numPixels >= pixelsPerGroup)
+                {
+                    BlitRLEPixel<TBlendOp>(reinterpret_cast<PaletteIndex*>(src), dst, paletteMapData);
+                    src += zoom;
+                    dst++;
+                    BlitRLEPixel<TBlendOp>(reinterpret_cast<PaletteIndex*>(src), dst, paletteMapData);
+                    src += zoom;
+                    dst++;
+                    BlitRLEPixel<TBlendOp>(reinterpret_cast<PaletteIndex*>(src), dst, paletteMapData);
+                    src += zoom;
+                    dst++;
+                    BlitRLEPixel<TBlendOp>(reinterpret_cast<PaletteIndex*>(src), dst, paletteMapData);
+                    src += zoom;
+                    dst++;
+                    numPixels -= pixelsPerGroup;
+                }
                 while (numPixels > 0)
                 {
-                    BlitPixel<TBlendOp>(reinterpret_cast<PaletteIndex*>(src), dst, paletteMap);
+                    BlitRLEPixel<TBlendOp>(reinterpret_cast<PaletteIndex*>(src), dst, paletteMapData);
                     numPixels -= zoom;
                     src += zoom;
                     dst++;
