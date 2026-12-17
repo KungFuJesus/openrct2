@@ -14,7 +14,9 @@
 #include <SDL_surface.h>
 #include <SDL_video.h>
 #include <SDL_version.h>
+#include <bit>
 #include <cmath>
+#include <cstring>
 #include <memory>
 #include <openrct2/Diagnostic.h>
 #include <openrct2/Game.h>
@@ -47,6 +49,7 @@ private:
     SDL_Surface* _windowSurface = nullptr;
     SDL_Surface* _dirtyOverlayPixel = nullptr;
     uint32_t _paletteHWMapped[256] = { 0 };
+    uint16_t _paletteHWMapped16[256] = { 0 };
     uint32_t _lightPaletteHWMapped[256] = { 0 };
 
     bool _useVsync = true;
@@ -241,6 +244,7 @@ public:
             for (int32_t i = 0; i < 256; i++)
             {
                 _paletteHWMapped[i] = SDL_MapRGB(_screenTextureFormat, palette[i].red, palette[i].green, palette[i].blue);
+                _paletteHWMapped16[i] = static_cast<uint16_t>(_paletteHWMapped[i]);
             }
 
             if (Config::Get().general.enableLightFx)
@@ -333,24 +337,24 @@ private:
             if (SDL_MUSTLOCK(_windowSurface) && SDL_LockSurface(_windowSurface) < 0)
                 return;
 
-            if (Config::Get().general.enableLightFx)
+            auto* viewport = Config::Get().general.enableLightFx ? WindowGetViewport(WindowGetMain()) : nullptr;
+            if (viewport != nullptr)
             {
-                auto* viewport = WindowGetViewport(WindowGetMain());
-                if (viewport != nullptr)
-                {
-                    LightFx::RenderToTexture(*viewport, _windowSurface->pixels, _windowSurface->pitch, _bits,
-                        _width, _height, _paletteHWMapped, _lightPaletteHWMapped);
-                }
-                else
-                {
-                    CopyBitsToPixels(_windowSurface->pixels, _windowSurface->pitch,
-                        _windowSurface->format->BytesPerPixel, _bits, _width, _height, _paletteHWMapped);
-                }
+                LightFx::RenderToTexture(*viewport, _windowSurface->pixels, _windowSurface->pitch, _bits,
+                    _width, _height, _paletteHWMapped, _lightPaletteHWMapped);
             }
             else
             {
-                CopyBitsToPixels(_windowSurface->pixels, _windowSurface->pitch,
-                    _windowSurface->format->BytesPerPixel, _bits, _width, _height, _paletteHWMapped);
+                if (_windowSurface->format->BytesPerPixel == 2)
+                {
+                    CopyBitsToPixels(_windowSurface->pixels, _windowSurface->pitch, _bits, _width, _height,
+                        _paletteHWMapped16);
+                }
+                else
+                {
+                    CopyBitsToPixels(_windowSurface->pixels, _windowSurface->pitch, _bits, _width, _height,
+                        _paletteHWMapped);
+                }
             }
 
             if (SDL_MUSTLOCK(_windowSurface))
@@ -382,8 +386,17 @@ private:
         }
         else
         {
-            CopyBitsToTexture(
-                _screenTexture, _bits, static_cast<int32_t>(_width), static_cast<int32_t>(_height), _paletteHWMapped);
+            if (_screenTextureFormat->BytesPerPixel == 2)
+            {
+                CopyBitsToTexture(
+                    _screenTexture, _bits, static_cast<int32_t>(_width), static_cast<int32_t>(_height),
+                    _paletteHWMapped16);
+            }
+            else
+            {
+                CopyBitsToTexture(
+                    _screenTexture, _bits, static_cast<int32_t>(_width), static_cast<int32_t>(_height), _paletteHWMapped);
+            }
         }
         if (smoothNN)
         {
@@ -441,13 +454,27 @@ private:
         }
     }
 
-    static void CopyBitsToPixels(void* pixels, int32_t pitch, int32_t bytesPerPixel, PaletteIndex* src,
-        int32_t width, int32_t height, const uint32_t* palette)
+    static uint32_t PackTwoPixels(uint16_t first, uint16_t second)
+    {
+        if constexpr (std::endian::native == std::endian::little)
+        {
+            return static_cast<uint32_t>(first) | (static_cast<uint32_t>(second) << 16);
+        }
+        else
+        {
+            static_assert(std::endian::native == std::endian::big);
+            return (static_cast<uint32_t>(first) << 16) | static_cast<uint32_t>(second);
+        }
+    }
+
+    template<typename Pixel>
+    static void CopyBitsToPixels(
+        void* pixels, int32_t pitch, PaletteIndex* src, int32_t width, int32_t height, const Pixel* palette)
     {
         for (int32_t y = 0; y < height; y++)
         {
             auto* row = static_cast<uint8_t*>(pixels) + y * pitch;
-            if (bytesPerPixel == 4)
+            if constexpr (sizeof(Pixel) == sizeof(uint32_t))
             {
                 auto* dst = reinterpret_cast<uint32_t*>(row);
                 int32_t x = 0;
@@ -467,9 +494,9 @@ private:
                 for (; x < width; x++)
                     *dst++ = palette[EnumValue(*src++)];
             }
-            else if (bytesPerPixel == 2)
+            else
             {
-                auto* dst = reinterpret_cast<uint16_t*>(row);
+                auto* dst = row;
                 int32_t x = 0;
                 for (; width - x >= 4; x += 4)
                 {
@@ -477,26 +504,30 @@ private:
                     const auto index1 = EnumValue(*src++);
                     const auto index2 = EnumValue(*src++);
                     const auto index3 = EnumValue(*src++);
-                    const auto c0 = static_cast<uint16_t>(palette[index0]);
-                    const auto c1 = static_cast<uint16_t>(palette[index1]);
-                    const auto c2 = static_cast<uint16_t>(palette[index2]);
-                    const auto c3 = static_cast<uint16_t>(palette[index3]);
-                    dst[0] = c0; dst[1] = c1; dst[2] = c2; dst[3] = c3;
-                    dst += 4;
+                    const auto packed01 = PackTwoPixels(palette[index0], palette[index1]);
+                    const auto packed23 = PackTwoPixels(palette[index2], palette[index3]);
+                    std::memcpy(dst, &packed01, sizeof(packed01));
+                    std::memcpy(dst + sizeof(packed01), &packed23, sizeof(packed23));
+                    dst += sizeof(packed01) + sizeof(packed23);
                 }
                 for (; x < width; x++)
-                    *dst++ = static_cast<uint16_t>(palette[EnumValue(*src++)]);
+                {
+                    const auto colour = palette[EnumValue(*src++)];
+                    std::memcpy(dst, &colour, sizeof(colour));
+                    dst += sizeof(colour);
+                }
             }
         }
     }
 
-    void CopyBitsToTexture(SDL_Texture* texture, PaletteIndex* src, int32_t width, int32_t height, const uint32_t* palette)
+    template<typename Pixel>
+    void CopyBitsToTexture(SDL_Texture* texture, PaletteIndex* src, int32_t width, int32_t height, const Pixel* palette)
     {
         void* pixels;
         int32_t pitch;
         if (SDL_LockTexture(texture, nullptr, &pixels, &pitch) == 0)
         {
-            if (_screenTextureFormat->BytesPerPixel == 4)
+            if constexpr (sizeof(Pixel) == sizeof(uint32_t))
             {
                 for (int32_t y = 0; y < height; y++)
                 {
@@ -526,11 +557,11 @@ private:
                     }
                 }
             }
-            else if (_screenTextureFormat->BytesPerPixel == 2)
+            else
             {
                 for (int32_t y = 0; y < height; y++)
                 {
-                    auto* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(pixels) + y * pitch);
+                    auto* dst = static_cast<uint8_t*>(pixels) + y * pitch;
                     int32_t x = 0;
                     for (; width - x >= 4; x += 4)
                     {
@@ -538,19 +569,17 @@ private:
                         const auto index1 = EnumValue(*src++);
                         const auto index2 = EnumValue(*src++);
                         const auto index3 = EnumValue(*src++);
-                        const auto colour0 = static_cast<uint16_t>(palette[index0]);
-                        const auto colour1 = static_cast<uint16_t>(palette[index1]);
-                        const auto colour2 = static_cast<uint16_t>(palette[index2]);
-                        const auto colour3 = static_cast<uint16_t>(palette[index3]);
-                        dst[0] = colour0;
-                        dst[1] = colour1;
-                        dst[2] = colour2;
-                        dst[3] = colour3;
-                        dst += 4;
+                        const auto packed01 = PackTwoPixels(palette[index0], palette[index1]);
+                        const auto packed23 = PackTwoPixels(palette[index2], palette[index3]);
+                        std::memcpy(dst, &packed01, sizeof(packed01));
+                        std::memcpy(dst + sizeof(packed01), &packed23, sizeof(packed23));
+                        dst += sizeof(packed01) + sizeof(packed23);
                     }
                     for (; x < width; x++)
                     {
-                        *dst++ = static_cast<uint16_t>(palette[EnumValue(*src++)]);
+                        const auto colour = palette[EnumValue(*src++)];
+                        std::memcpy(dst, &colour, sizeof(colour));
+                        dst += sizeof(colour);
                     }
                 }
             }
