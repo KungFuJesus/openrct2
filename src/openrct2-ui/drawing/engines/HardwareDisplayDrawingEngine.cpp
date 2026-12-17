@@ -11,6 +11,8 @@
 
 #include <SDL_hints.h>
 #include <SDL_render.h>
+#include <SDL_surface.h>
+#include <SDL_video.h>
 #include <SDL_version.h>
 #include <cmath>
 #include <memory>
@@ -42,6 +44,8 @@ private:
     SDL_Texture* _screenTexture = nullptr;
     SDL_Texture* _scaledScreenTexture = nullptr;
     SDL_PixelFormat* _screenTextureFormat = nullptr;
+    SDL_Surface* _windowSurface = nullptr;
+    SDL_Surface* _dirtyOverlayPixel = nullptr;
     uint32_t _paletteHWMapped[256] = { 0 };
     uint32_t _lightPaletteHWMapped[256] = { 0 };
 
@@ -50,6 +54,7 @@ private:
     std::vector<uint32_t> _dirtyVisualsTime;
 
     bool smoothNN = false;
+    bool _directSurfaceMode = false;
 
 public:
     explicit HardwareDisplayDrawingEngine(IUiContext& uiContext)
@@ -71,6 +76,7 @@ public:
         }
         SDL_FreeFormat(_screenTextureFormat);
         SDL_DestroyRenderer(_sdlRenderer);
+        SDL_FreeSurface(_dirtyOverlayPixel);
     }
 
     void Initialise() override
@@ -78,12 +84,7 @@ public:
         _sdlRenderer = SDL_CreateRenderer(_window, -1, SDL_RENDERER_ACCELERATED | (_useVsync ? SDL_RENDERER_PRESENTVSYNC : 0));
         if (_sdlRenderer == nullptr)
         {
-            LOG_WARNING("Unable to create accelerated SDL renderer: %s; trying software rendering", SDL_GetError());
-            _sdlRenderer = SDL_CreateRenderer(_window, -1, SDL_RENDERER_SOFTWARE);
-            if (_sdlRenderer == nullptr)
-            {
-                LOG_WARNING("Unable to create software SDL renderer: %s", SDL_GetError());
-            }
+            LOG_WARNING("Unable to create accelerated SDL renderer: %s; trying direct software surface rendering", SDL_GetError());
         }
     }
 
@@ -93,9 +94,14 @@ public:
         {
             _useVsync = vsync;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
-            SDL_RenderSetVSync(_sdlRenderer, vsync ? 1 : 0);
+            if (_sdlRenderer != nullptr)
+                SDL_RenderSetVSync(_sdlRenderer, vsync ? 1 : 0);
 #else
-            SDL_DestroyRenderer(_sdlRenderer);
+            if (_directSurfaceMode)
+                return;
+            if (_sdlRenderer != nullptr)
+                SDL_DestroyRenderer(_sdlRenderer);
+            _sdlRenderer = nullptr;
             _screenTexture = nullptr;
             _scaledScreenTexture = nullptr;
             Initialise();
@@ -119,10 +125,29 @@ public:
         SDL_FreeFormat(_screenTextureFormat);
         _screenTextureFormat = nullptr;
 
-        if (_sdlRenderer == nullptr)
+        if (_directSurfaceMode)
+        {
+            _directSurfaceMode = false;
+            _windowSurface = nullptr; // SDL invalidates this surface when the window is resized.
+            SDL_FreeSurface(_dirtyOverlayPixel);
+            _dirtyOverlayPixel = nullptr;
+        }
+
+        if (_sdlRenderer == nullptr && TryEnableDirectSurface(width, height))
         {
             X8DrawingEngine::Resize(width, height);
             return;
+        }
+
+        if (_sdlRenderer == nullptr)
+        {
+            _sdlRenderer = SDL_CreateRenderer(_window, -1, SDL_RENDERER_SOFTWARE);
+            if (_sdlRenderer == nullptr)
+            {
+                LOG_WARNING("Unable to create software SDL renderer: %s", SDL_GetError());
+                X8DrawingEngine::Resize(width, height);
+                return;
+            }
         }
 
         SDL_RendererInfo rendererInfo = {};
@@ -230,6 +255,44 @@ public:
         }
     }
 
+    bool TryEnableDirectSurface(uint32_t width, uint32_t height)
+    {
+        const auto scaleQuality = GetContext()->GetUiContext().GetScaleQuality();
+        if (scaleQuality == ScaleQuality::smoothNearestNeighbour)
+            return false;
+
+        SDL_Surface* surface = SDL_GetWindowSurface(_window);
+        if (surface == nullptr)
+            return false;
+
+        const int bytesPerPixel = surface->format->BytesPerPixel;
+        if (surface->w != static_cast<int>(width) || surface->h != static_cast<int>(height)
+            || (bytesPerPixel != 2 && bytesPerPixel != 4)
+            || (Config::Get().general.enableLightFx && bytesPerPixel != 4))
+        {
+            SDL_DestroyWindowSurface(_window);
+            return false;
+        }
+
+        _screenTextureFormat = SDL_AllocFormat(surface->format->format);
+        if (_screenTextureFormat == nullptr)
+        {
+            SDL_DestroyWindowSurface(_window);
+            return false;
+        }
+
+        _windowSurface = surface;
+        _directSurfaceMode = true;
+        _dirtyOverlayPixel = SDL_CreateRGBSurfaceWithFormat(0, 1, 1, 0, surface->format->format);
+        if (_dirtyOverlayPixel != nullptr)
+        {
+            SDL_FillRect(_dirtyOverlayPixel, nullptr,
+                SDL_MapRGBA(_dirtyOverlayPixel->format, 255, 255, 255, 255));
+            SDL_SetSurfaceBlendMode(_dirtyOverlayPixel, SDL_BLENDMODE_BLEND);
+        }
+        return true;
+    }
+
     void BeginDraw() override
     {
         X8DrawingEngine::BeginDraw();
@@ -265,6 +328,40 @@ protected:
 private:
     void Display()
     {
+        if (_directSurfaceMode && _windowSurface != nullptr)
+        {
+            if (SDL_MUSTLOCK(_windowSurface) && SDL_LockSurface(_windowSurface) < 0)
+                return;
+
+            if (Config::Get().general.enableLightFx)
+            {
+                auto* viewport = WindowGetViewport(WindowGetMain());
+                if (viewport != nullptr)
+                {
+                    LightFx::RenderToTexture(*viewport, _windowSurface->pixels, _windowSurface->pitch, _bits,
+                        _width, _height, _paletteHWMapped, _lightPaletteHWMapped);
+                }
+                else
+                {
+                    CopyBitsToPixels(_windowSurface->pixels, _windowSurface->pitch,
+                        _windowSurface->format->BytesPerPixel, _bits, _width, _height, _paletteHWMapped);
+                }
+            }
+            else
+            {
+                CopyBitsToPixels(_windowSurface->pixels, _windowSurface->pitch,
+                    _windowSurface->format->BytesPerPixel, _bits, _width, _height, _paletteHWMapped);
+            }
+
+            if (SDL_MUSTLOCK(_windowSurface))
+                SDL_UnlockSurface(_windowSurface);
+
+            if (gShowDirtyVisuals)
+                RenderDirtyVisualsToSurface();
+            SDL_UpdateWindowSurface(_window);
+            return;
+        }
+
         if (_sdlRenderer == nullptr || _screenTexture == nullptr)
         {
             return;
@@ -307,6 +404,90 @@ private:
         }
 
         SDL_RenderPresent(_sdlRenderer);
+    }
+
+    void RenderDirtyVisualsToSurface()
+    {
+        if (_dirtyOverlayPixel == nullptr)
+            return;
+
+        int windowW = 0;
+        int windowH = 0;
+        SDL_GetWindowSize(_window, &windowW, &windowH);
+        if (windowW <= 0 || windowH <= 0)
+            return;
+
+        const float scaleX = Config::Get().general.windowScale * _windowSurface->w / static_cast<float>(windowW);
+        const float scaleY = Config::Get().general.windowScale * _windowSurface->h / static_cast<float>(windowH);
+        for (uint32_t y = 0; y < _invalidationGrid.getRowCount(); y++)
+        {
+            for (uint32_t x = 0; x < _invalidationGrid.getColumnCount(); x++)
+            {
+                const auto timeEnd = GetDirtyVisualTime(x, y);
+                const auto timeLeft = gCurrentRealTimeTicks < timeEnd ? timeEnd - gCurrentRealTimeTicks : 0;
+                if (timeLeft == 0)
+                    continue;
+
+                const auto alpha = static_cast<uint8_t>(timeLeft * kDirtyRegionAlpha / kDirtyVisualTime);
+                SDL_SetSurfaceAlphaMod(_dirtyOverlayPixel, alpha);
+                SDL_Rect dstRect{
+                    static_cast<int32_t>(x * _invalidationGrid.getBlockWidth() * scaleX),
+                    static_cast<int32_t>(y * _invalidationGrid.getBlockHeight() * scaleY),
+                    static_cast<int32_t>(_invalidationGrid.getBlockWidth() * scaleX),
+                    static_cast<int32_t>(_invalidationGrid.getBlockHeight() * scaleY),
+                };
+                SDL_BlitScaled(_dirtyOverlayPixel, nullptr, _windowSurface, &dstRect);
+            }
+        }
+    }
+
+    static void CopyBitsToPixels(void* pixels, int32_t pitch, int32_t bytesPerPixel, PaletteIndex* src,
+        int32_t width, int32_t height, const uint32_t* palette)
+    {
+        for (int32_t y = 0; y < height; y++)
+        {
+            auto* row = static_cast<uint8_t*>(pixels) + y * pitch;
+            if (bytesPerPixel == 4)
+            {
+                auto* dst = reinterpret_cast<uint32_t*>(row);
+                int32_t x = 0;
+                for (; width - x >= 4; x += 4)
+                {
+                    const auto index0 = EnumValue(*src++);
+                    const auto index1 = EnumValue(*src++);
+                    const auto index2 = EnumValue(*src++);
+                    const auto index3 = EnumValue(*src++);
+                    const auto c0 = palette[index0];
+                    const auto c1 = palette[index1];
+                    const auto c2 = palette[index2];
+                    const auto c3 = palette[index3];
+                    dst[0] = c0; dst[1] = c1; dst[2] = c2; dst[3] = c3;
+                    dst += 4;
+                }
+                for (; x < width; x++)
+                    *dst++ = palette[EnumValue(*src++)];
+            }
+            else if (bytesPerPixel == 2)
+            {
+                auto* dst = reinterpret_cast<uint16_t*>(row);
+                int32_t x = 0;
+                for (; width - x >= 4; x += 4)
+                {
+                    const auto index0 = EnumValue(*src++);
+                    const auto index1 = EnumValue(*src++);
+                    const auto index2 = EnumValue(*src++);
+                    const auto index3 = EnumValue(*src++);
+                    const auto c0 = static_cast<uint16_t>(palette[index0]);
+                    const auto c1 = static_cast<uint16_t>(palette[index1]);
+                    const auto c2 = static_cast<uint16_t>(palette[index2]);
+                    const auto c3 = static_cast<uint16_t>(palette[index3]);
+                    dst[0] = c0; dst[1] = c1; dst[2] = c2; dst[3] = c3;
+                    dst += 4;
+                }
+                for (; x < width; x++)
+                    *dst++ = static_cast<uint16_t>(palette[EnumValue(*src++)]);
+            }
+        }
     }
 
     void CopyBitsToTexture(SDL_Texture* texture, PaletteIndex* src, int32_t width, int32_t height, const uint32_t* palette)
