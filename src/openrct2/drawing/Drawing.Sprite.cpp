@@ -29,6 +29,8 @@
 #include "ScrollingText.h"
 
 #include <cassert>
+#include <cstdint>
+#include <cstring>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -435,20 +437,66 @@ void MaskScalar(
     int32_t width, int32_t height, const uint8_t* RESTRICT maskSrc, const uint8_t* RESTRICT colourSrc,
     PaletteIndex* RESTRICT dst, int32_t maskWrap, int32_t colourWrap, int32_t dstWrap)
 {
+    using PixelWord = uintptr_t;
+    constexpr int32_t pixelsPerWord = sizeof(PixelWord);
+    constexpr PixelWord onesPerByte = ~PixelWord{ 0 } / 0xFF;
+    constexpr PixelWord highBitsPerByte = onesPerByte * 0x80;
+    constexpr PixelWord lowBitsPerByte = onesPerByte * 0x7F;
+
     for (int32_t yy = 0; yy < height; yy++)
     {
-        for (int32_t xx = 0; xx < width; xx++)
+        int32_t remaining = width;
+        while (remaining >= pixelsPerWord)
         {
-            auto colour = static_cast<PaletteIndex>((*colourSrc) & (*maskSrc));
+            PixelWord colourWord;
+            PixelWord maskWord;
+            std::memcpy(&colourWord, colourSrc, sizeof(colourWord));
+            std::memcpy(&maskWord, maskSrc, sizeof(maskWord));
+
+            const PixelWord masked = colourWord & maskWord;
+
+            // For each zero byte, set the corresponding byte in zeroByteMask to 0xFF.
+            // The addition cannot carry between byte lanes because each lane is at most 0xFE.
+            PixelWord zeroByteMask = ~(((masked & lowBitsPerByte) + lowBitsPerByte) | masked) & highBitsPerByte;
+            zeroByteMask |= zeroByteMask >> 1;
+            zeroByteMask |= zeroByteMask >> 2;
+            zeroByteMask |= zeroByteMask >> 4;
+
+            if (zeroByteMask == 0)
+            {
+                // Every output lane is opaque, so no destination read is needed.
+                std::memcpy(dst, &masked, sizeof(masked));
+            }
+            else if (zeroByteMask != ~PixelWord{ 0 })
+            {
+                // Mixed transparent and opaque lanes need the old destination bytes.
+                PixelWord destinationWord;
+                std::memcpy(&destinationWord, dst, sizeof(destinationWord));
+                const PixelWord result = (masked & ~zeroByteMask) | (destinationWord & zeroByteMask);
+                std::memcpy(dst, &result, sizeof(result));
+            }
+            // A fully transparent word leaves the destination untouched.
+
+            remaining -= pixelsPerWord;
+            maskSrc += pixelsPerWord;
+            colourSrc += pixelsPerWord;
+            dst += pixelsPerWord;
+        }
+
+        while (remaining > 0)
+        {
+            const auto colour = static_cast<PaletteIndex>(*colourSrc & *maskSrc);
             if (colour != PaletteIndex::transparent)
             {
                 *dst = colour;
             }
 
+            remaining--;
             maskSrc++;
             colourSrc++;
             dst++;
         }
+
         maskSrc += maskWrap;
         colourSrc += colourWrap;
         dst += dstWrap;
