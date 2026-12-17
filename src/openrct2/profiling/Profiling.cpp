@@ -25,17 +25,17 @@ namespace OpenRCT2::Profiling
 
     void enable()
     {
-        _enabled.store(true, std::memory_order_release);
+        _enabled.store(true, std::memory_order_relaxed);
     }
 
     void disable()
     {
-        _enabled.store(false, std::memory_order_release);
+        _enabled.store(false, std::memory_order_relaxed);
     }
 
     bool isEnabled()
     {
-        return _enabled.load(std::memory_order_acquire);
+        return _enabled.load(std::memory_order_relaxed);
     }
 
     namespace Detail
