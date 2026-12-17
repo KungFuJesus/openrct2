@@ -320,7 +320,26 @@ private:
                 for (int32_t y = 0; y < height; y++)
                 {
                     auto* dst = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels) + y * pitch);
-                    for (int32_t x = 0; x < width; x++)
+                    int32_t x = 0;
+                    for (; width - x >= 4; x += 4)
+                    {
+                        // Load several indices before their palette entries to expose
+                        // independent lookup chains to the processor scheduler.
+                        const auto index0 = EnumValue(*src++);
+                        const auto index1 = EnumValue(*src++);
+                        const auto index2 = EnumValue(*src++);
+                        const auto index3 = EnumValue(*src++);
+                        const auto colour0 = palette[index0];
+                        const auto colour1 = palette[index1];
+                        const auto colour2 = palette[index2];
+                        const auto colour3 = palette[index3];
+                        dst[0] = colour0;
+                        dst[1] = colour1;
+                        dst[2] = colour2;
+                        dst[3] = colour3;
+                        dst += 4;
+                    }
+                    for (; x < width; x++)
                     {
                         *dst++ = palette[EnumValue(*src++)];
                     }
@@ -331,7 +350,24 @@ private:
                 for (int32_t y = 0; y < height; y++)
                 {
                     auto* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(pixels) + y * pitch);
-                    for (int32_t x = 0; x < width; x++)
+                    int32_t x = 0;
+                    for (; width - x >= 4; x += 4)
+                    {
+                        const auto index0 = EnumValue(*src++);
+                        const auto index1 = EnumValue(*src++);
+                        const auto index2 = EnumValue(*src++);
+                        const auto index3 = EnumValue(*src++);
+                        const auto colour0 = static_cast<uint16_t>(palette[index0]);
+                        const auto colour1 = static_cast<uint16_t>(palette[index1]);
+                        const auto colour2 = static_cast<uint16_t>(palette[index2]);
+                        const auto colour3 = static_cast<uint16_t>(palette[index3]);
+                        dst[0] = colour0;
+                        dst[1] = colour1;
+                        dst[2] = colour2;
+                        dst[3] = colour3;
+                        dst += 4;
+                    }
+                    for (; x < width; x++)
                     {
                         *dst++ = static_cast<uint16_t>(palette[EnumValue(*src++)]);
                     }
