@@ -134,15 +134,25 @@ public:
             return;
         }
         uint32_t pixelFormat = SDL_PIXELFORMAT_UNKNOWN;
-        for (uint32_t i = 0; i < rendererInfo.num_texture_formats; i++)
-        {
-            uint32_t format = rendererInfo.texture_formats[i];
-            const auto bytesPerPixel = SDL_BYTESPERPIXEL(format);
-            if (!SDL_ISPIXELFORMAT_FOURCC(format) && !SDL_ISPIXELFORMAT_INDEXED(format)
-                && (bytesPerPixel == 2 || bytesPerPixel == 4)
-                && (pixelFormat == SDL_PIXELFORMAT_UNKNOWN || bytesPerPixel < SDL_BYTESPERPIXEL(pixelFormat)))
+
+        /* If we're relegated to software rendering, it's likely less efficient to pick
+         * any pixel format that is other than the one used by the running display, as
+         * the conversion is going to run in software */
+        if (rendererInfo.flags & SDL_RENDERER_SOFTWARE) {
+            SDL_DisplayMode mode{};
+            SDL_GetCurrentDisplayMode(0, &mode);
+            pixelFormat = mode.format;
+        } else {
+            for (uint32_t i = 0; i < rendererInfo.num_texture_formats; i++)
             {
-                pixelFormat = format;
+                uint32_t format = rendererInfo.texture_formats[i];
+                const auto bytesPerPixel = SDL_BYTESPERPIXEL(format);
+                if (!SDL_ISPIXELFORMAT_FOURCC(format) && !SDL_ISPIXELFORMAT_INDEXED(format)
+                    && (bytesPerPixel == 2 || bytesPerPixel == 4)
+                    && (pixelFormat == SDL_PIXELFORMAT_UNKNOWN || bytesPerPixel < SDL_BYTESPERPIXEL(pixelFormat)))
+                {
+                    pixelFormat = format;
+                }
             }
         }
 
