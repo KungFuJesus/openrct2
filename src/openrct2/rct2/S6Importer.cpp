@@ -2185,7 +2185,8 @@ namespace OpenRCT2::RCT2
         dst->next_vehicle_on_ride = EntityId::FromUnderlying(SWAP_IF_BE(src->NextVehicleOnRide));
         dst->var_44 = src->Var44;
         dst->mass = src->Mass;
-        dst->flags.holder = src->UpdateFlags;
+        dst->flags.holder = SWAP_IF_BE(src->UpdateFlags);
+        dst->flags.unset(VehicleFlag::moveSingleCar);
         dst->SwingSprite = src->SwingSprite;
         dst->current_station = StationIndex::FromUnderlying(src->CurrentStation);
         dst->current_time = SWAP_IF_BE(src->CurrentTime);

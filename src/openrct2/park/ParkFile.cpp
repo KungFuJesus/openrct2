@@ -2442,6 +2442,11 @@ namespace OpenRCT2
         {
             cs.readWrite(entity.flags.holder);
         }
+        if (cs.getMode() == OrcaStream::Mode::reading)
+        {
+            // This flag is only set temporarily by MoveRelativeDistance and is never valid in a saved vehicle.
+            entity.flags.unset(VehicleFlag::moveSingleCar);
+        }
         cs.readWrite(entity.SwingSprite);
         cs.readWrite(entity.current_station);
         cs.readWrite(entity.current_time);

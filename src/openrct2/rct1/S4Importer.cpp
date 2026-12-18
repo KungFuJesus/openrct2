@@ -3045,7 +3045,8 @@ namespace OpenRCT2::RCT1
         dst->track_progress = SWAP_IF_BE(src->TrackProgress);
         dst->vertical_drop_countdown = src->VerticalDropCountdown;
         dst->sub_state = src->SubState;
-        dst->flags.holder = src->UpdateFlags;
+        dst->flags.holder = SWAP_IF_BE(src->UpdateFlags);
+        dst->flags.unset(VehicleFlag::moveSingleCar);
 
         SetVehicleColours(dst, src);
 
