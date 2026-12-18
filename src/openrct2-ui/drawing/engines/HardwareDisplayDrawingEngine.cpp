@@ -20,14 +20,18 @@
 #include <memory>
 #include <openrct2/Diagnostic.h>
 #include <openrct2/Game.h>
+#include <openrct2/GameState.h>
 #include <openrct2/config/Config.h>
 #include <openrct2/core/Guard.hpp>
+#include <openrct2/drawing/Drawing.h>
 #include <openrct2/drawing/IDrawingEngine.h>
 #include <openrct2/drawing/LightFX.h>
 #include <openrct2/drawing/X8DrawingEngine.h>
 #include <openrct2/interface/Window.h>
 #include <openrct2/paint/Paint.h>
+#include <openrct2/scenes/intro/IntroScene.h>
 #include <openrct2/ui/UiContext.h>
+#include <openrct2/world/Weather.h>
 #include <vector>
 
 using namespace OpenRCT2;
@@ -48,6 +52,7 @@ private:
     SDL_PixelFormat* _screenTextureFormat = nullptr;
     SDL_Surface* _windowSurface = nullptr;
     SDL_Surface* _dirtyOverlayPixel = nullptr;
+    InvalidationGrid _presentationDirtyGrid;
     uint32_t _paletteHWMapped[256] = { 0 };
     uint16_t _paletteHWMapped16[256] = { 0 };
     uint32_t _lightPaletteHWMapped[256] = { 0 };
@@ -139,6 +144,7 @@ public:
         if (_sdlRenderer == nullptr && TryEnableDirectSurface(width, height))
         {
             X8DrawingEngine::Resize(width, height);
+            ResetPresentationDirtyGrid(width, height);
             return;
         }
 
@@ -149,6 +155,7 @@ public:
             {
                 LOG_WARNING("Unable to create software SDL renderer: %s", SDL_GetError());
                 X8DrawingEngine::Resize(width, height);
+                ResetPresentationDirtyGrid(width, height);
                 return;
             }
         }
@@ -159,6 +166,7 @@ public:
         {
             LOG_WARNING("HWDisplayDrawingEngine::Resize error: %s", SDL_GetError());
             X8DrawingEngine::Resize(width, height);
+            ResetPresentationDirtyGrid(width, height);
             return;
         }
         uint32_t pixelFormat = SDL_PIXELFORMAT_UNKNOWN;
@@ -235,10 +243,24 @@ public:
         _screenTextureFormat = SDL_AllocFormat(format);
 
         X8DrawingEngine::Resize(width, height);
+        ResetPresentationDirtyGrid(width, height);
+    }
+
+    void Invalidate(int32_t left, int32_t top, int32_t right, int32_t bottom) override
+    {
+        X8DrawingEngine::Invalidate(left, top, right, bottom);
+        _presentationDirtyGrid.invalidate(left, top, right, bottom);
+    }
+
+    void CopyRect(int32_t x, int32_t y, int32_t width, int32_t height, int32_t dx, int32_t dy) override
+    {
+        X8DrawingEngine::CopyRect(x, y, width, height, dx, dy);
+        _presentationDirtyGrid.invalidate(x, y, x + width, y + height);
     }
 
     void SetPalette(const GamePalette& palette) override
     {
+        X8DrawingEngine::SetPalette(palette);
         if (_screenTextureFormat != nullptr)
         {
             for (int32_t i = 0; i < 256; i++)
@@ -257,6 +279,22 @@ public:
                 }
             }
         }
+        InvalidatePresentationScreen();
+    }
+
+    void PaintWindows() override
+    {
+        if (gPaintForceRedraw)
+            InvalidatePresentationScreen();
+        X8DrawingEngine::PaintWindows();
+    }
+
+    void PaintWeather() override
+    {
+        if (Config::Get().general.renderWeatherEffects
+            && getGameState().weatherCurrent.level != Weather::Level::none)
+            InvalidatePresentationScreen();
+        X8DrawingEngine::PaintWeather();
     }
 
     bool TryEnableDirectSurface(uint32_t width, uint32_t height)
@@ -299,6 +337,8 @@ public:
 
     void BeginDraw() override
     {
+        if (IntroIsPlaying())
+            InvalidatePresentationScreen();
         X8DrawingEngine::BeginDraw();
     }
 
@@ -312,6 +352,7 @@ public:
 protected:
     void OnDrawDirtyBlock(int32_t left, int32_t top, int32_t right, int32_t bottom) override
     {
+        _presentationDirtyGrid.invalidate(left, top, right, bottom);
         if (gShowDirtyVisuals)
         {
             const auto columns = ((right - left) + (_invalidationGrid.getBlockWidth() - 1)) / _invalidationGrid.getBlockWidth();
@@ -330,14 +371,59 @@ protected:
     }
 
 private:
+    void ResetPresentationDirtyGrid(uint32_t width, uint32_t height)
+    {
+        _presentationDirtyGrid.reset(width, height, 1u << 7, 1u << 7);
+        InvalidatePresentationScreen();
+    }
+
+    void InvalidatePresentationScreen()
+    {
+        _presentationDirtyGrid.invalidate(0, 0, static_cast<int32_t>(_width), static_cast<int32_t>(_height));
+    }
+
+    void RestorePresentationDirtyRects(const std::vector<SDL_Rect>& rects)
+    {
+        for (const auto& rect : rects)
+            _presentationDirtyGrid.invalidate(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
+    }
+
+    std::vector<SDL_Rect> CollectPresentationDirtyRects(bool forceFull)
+    {
+        if (forceFull)
+            InvalidatePresentationScreen();
+
+        std::vector<SDL_Rect> rects;
+        uint64_t dirtyArea = 0;
+        _presentationDirtyGrid.traverseDirtyCells([&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
+            rects.push_back({ left, top, right - left, bottom - top });
+            dirtyArea += static_cast<uint64_t>(right - left) * (bottom - top);
+        });
+
+        if (rects.empty())
+            return rects;
+
+        const auto screenArea = static_cast<uint64_t>(_width) * _height;
+        if (rects.size() > 32 || dirtyArea * 2 >= screenArea)
+            return { SDL_Rect{ 0, 0, static_cast<int32_t>(_width), static_cast<int32_t>(_height) } };
+        return rects;
+    }
+
     void Display()
     {
         if (_directSurfaceMode && _windowSurface != nullptr)
         {
-            if (SDL_MUSTLOCK(_windowSurface) && SDL_LockSurface(_windowSurface) < 0)
+            auto* viewport = Config::Get().general.enableLightFx ? WindowGetViewport(WindowGetMain()) : nullptr;
+            auto dirtyRects = CollectPresentationDirtyRects(viewport != nullptr || gShowDirtyVisuals);
+            if (dirtyRects.empty())
                 return;
 
-            auto* viewport = Config::Get().general.enableLightFx ? WindowGetViewport(WindowGetMain()) : nullptr;
+            if (SDL_MUSTLOCK(_windowSurface) && SDL_LockSurface(_windowSurface) < 0)
+            {
+                RestorePresentationDirtyRects(dirtyRects);
+                return;
+            }
+
             if (viewport != nullptr)
             {
                 LightFx::RenderToTexture(*viewport, _windowSurface->pixels, _windowSurface->pitch, _bits,
@@ -345,15 +431,19 @@ private:
             }
             else
             {
-                if (_windowSurface->format->BytesPerPixel == 2)
+                for (const auto& rect : dirtyRects)
                 {
-                    CopyBitsToPixels(_windowSurface->pixels, _windowSurface->pitch, _bits, _width, _height,
-                        _paletteHWMapped16);
-                }
-                else
-                {
-                    CopyBitsToPixels(_windowSurface->pixels, _windowSurface->pitch, _bits, _width, _height,
-                        _paletteHWMapped);
+                    auto* dst = static_cast<uint8_t*>(_windowSurface->pixels) + rect.y * _windowSurface->pitch
+                        + rect.x * _windowSurface->format->BytesPerPixel;
+                    const auto* src = _bits + rect.y * _pitch + rect.x;
+                    if (_windowSurface->format->BytesPerPixel == 2)
+                    {
+                        CopyBitsToPixels(dst, _windowSurface->pitch, src, _pitch, rect.w, rect.h, _paletteHWMapped16);
+                    }
+                    else
+                    {
+                        CopyBitsToPixels(dst, _windowSurface->pitch, src, _pitch, rect.w, rect.h, _paletteHWMapped);
+                    }
                 }
             }
 
@@ -361,8 +451,23 @@ private:
                 SDL_UnlockSurface(_windowSurface);
 
             if (gShowDirtyVisuals)
+            {
                 RenderDirtyVisualsToSurface();
-            SDL_UpdateWindowSurface(_window);
+                if (SDL_UpdateWindowSurface(_window) < 0)
+                    RestorePresentationDirtyRects(dirtyRects);
+            }
+            else if (dirtyRects.size() == 1 && dirtyRects[0].x == 0 && dirtyRects[0].y == 0
+                     && dirtyRects[0].w == static_cast<int32_t>(_width)
+                     && dirtyRects[0].h == static_cast<int32_t>(_height))
+            {
+                if (SDL_UpdateWindowSurface(_window) < 0)
+                    RestorePresentationDirtyRects(dirtyRects);
+            }
+            else
+            {
+                if (SDL_UpdateWindowSurfaceRects(_window, dirtyRects.data(), static_cast<int32_t>(dirtyRects.size())) < 0)
+                    RestorePresentationDirtyRects(dirtyRects);
+            }
             return;
         }
 
@@ -375,6 +480,7 @@ private:
 
         if (Config::Get().general.enableLightFx && viewport != nullptr)
         {
+            CollectPresentationDirtyRects(true);
             void* pixels;
             int32_t pitch;
             if (SDL_LockTexture(_screenTexture, nullptr, &pixels, &pitch) == 0)
@@ -383,20 +489,38 @@ private:
                     *viewport, pixels, pitch, _bits, _width, _height, _paletteHWMapped, _lightPaletteHWMapped);
                 SDL_UnlockTexture(_screenTexture);
             }
+            else
+            {
+                InvalidatePresentationScreen();
+            }
         }
         else
         {
-            if (_screenTextureFormat->BytesPerPixel == 2)
+            auto dirtyRects = CollectPresentationDirtyRects(gShowDirtyVisuals);
+            bool convertedAllRects = true;
+            for (const auto& rect : dirtyRects)
             {
-                CopyBitsToTexture(
-                    _screenTexture, _bits, static_cast<int32_t>(_width), static_cast<int32_t>(_height),
-                    _paletteHWMapped16);
+                if (_screenTextureFormat->BytesPerPixel == 2)
+                {
+                    convertedAllRects &=
+                        CopyBitsToTextureRect(_screenTexture, _bits, _pitch, rect, _paletteHWMapped16);
+                }
+                else
+                {
+                    convertedAllRects &= CopyBitsToTextureRect(_screenTexture, _bits, _pitch, rect, _paletteHWMapped);
+                }
             }
-            else
+            if (!convertedAllRects && !dirtyRects.empty())
             {
-                CopyBitsToTexture(
-                    _screenTexture, _bits, static_cast<int32_t>(_width), static_cast<int32_t>(_height), _paletteHWMapped);
+                const SDL_Rect fullRect{ 0, 0, static_cast<int32_t>(_width), static_cast<int32_t>(_height) };
+                if (_screenTextureFormat->BytesPerPixel == 2)
+                    convertedAllRects =
+                        CopyBitsToTextureRect(_screenTexture, _bits, _pitch, fullRect, _paletteHWMapped16);
+                else
+                    convertedAllRects = CopyBitsToTextureRect(_screenTexture, _bits, _pitch, fullRect, _paletteHWMapped);
             }
+            if (!convertedAllRects && !dirtyRects.empty())
+                RestorePresentationDirtyRects(dirtyRects);
         }
         if (smoothNN)
         {
@@ -469,7 +593,8 @@ private:
 
     template<typename Pixel>
     static void CopyBitsToPixels(
-        void* pixels, int32_t pitch, PaletteIndex* src, int32_t width, int32_t height, const Pixel* palette)
+        void* pixels, int32_t pitch, const PaletteIndex* src, int32_t srcPitch, int32_t width, int32_t height,
+        const Pixel* palette)
     {
         for (int32_t y = 0; y < height; y++)
         {
@@ -517,74 +642,23 @@ private:
                     dst += sizeof(colour);
                 }
             }
+            src += srcPitch - width;
         }
     }
 
     template<typename Pixel>
-    void CopyBitsToTexture(SDL_Texture* texture, PaletteIndex* src, int32_t width, int32_t height, const Pixel* palette)
+    bool CopyBitsToTextureRect(SDL_Texture* texture, const PaletteIndex* src, int32_t srcPitch, const SDL_Rect& rect,
+        const Pixel* palette)
     {
         void* pixels;
         int32_t pitch;
-        if (SDL_LockTexture(texture, nullptr, &pixels, &pitch) == 0)
+        if (SDL_LockTexture(texture, &rect, &pixels, &pitch) == 0)
         {
-            if constexpr (sizeof(Pixel) == sizeof(uint32_t))
-            {
-                for (int32_t y = 0; y < height; y++)
-                {
-                    auto* dst = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels) + y * pitch);
-                    int32_t x = 0;
-                    for (; width - x >= 4; x += 4)
-                    {
-                        // Load several indices before their palette entries to expose
-                        // independent lookup chains to the processor scheduler.
-                        const auto index0 = EnumValue(*src++);
-                        const auto index1 = EnumValue(*src++);
-                        const auto index2 = EnumValue(*src++);
-                        const auto index3 = EnumValue(*src++);
-                        const auto colour0 = palette[index0];
-                        const auto colour1 = palette[index1];
-                        const auto colour2 = palette[index2];
-                        const auto colour3 = palette[index3];
-                        dst[0] = colour0;
-                        dst[1] = colour1;
-                        dst[2] = colour2;
-                        dst[3] = colour3;
-                        dst += 4;
-                    }
-                    for (; x < width; x++)
-                    {
-                        *dst++ = palette[EnumValue(*src++)];
-                    }
-                }
-            }
-            else
-            {
-                for (int32_t y = 0; y < height; y++)
-                {
-                    auto* dst = static_cast<uint8_t*>(pixels) + y * pitch;
-                    int32_t x = 0;
-                    for (; width - x >= 4; x += 4)
-                    {
-                        const auto index0 = EnumValue(*src++);
-                        const auto index1 = EnumValue(*src++);
-                        const auto index2 = EnumValue(*src++);
-                        const auto index3 = EnumValue(*src++);
-                        const auto packed01 = PackTwoPixels(palette[index0], palette[index1]);
-                        const auto packed23 = PackTwoPixels(palette[index2], palette[index3]);
-                        std::memcpy(dst, &packed01, sizeof(packed01));
-                        std::memcpy(dst + sizeof(packed01), &packed23, sizeof(packed23));
-                        dst += sizeof(packed01) + sizeof(packed23);
-                    }
-                    for (; x < width; x++)
-                    {
-                        const auto colour = palette[EnumValue(*src++)];
-                        std::memcpy(dst, &colour, sizeof(colour));
-                        dst += sizeof(colour);
-                    }
-                }
-            }
+            CopyBitsToPixels(pixels, pitch, src + rect.y * srcPitch + rect.x, srcPitch, rect.w, rect.h, palette);
             SDL_UnlockTexture(texture);
+            return true;
         }
+        return false;
     }
 
     uint32_t GetDirtyVisualTime(uint32_t x, uint32_t y)
