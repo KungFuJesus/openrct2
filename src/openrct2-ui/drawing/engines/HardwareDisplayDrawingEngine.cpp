@@ -16,6 +16,7 @@
 #include <SDL_version.h>
 #include <bit>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <openrct2/Diagnostic.h>
@@ -586,8 +587,136 @@ private:
         }
         else
         {
-            static_assert(std::endian::native == std::endian::big);
             return (static_cast<uint32_t>(first) << 16) | static_cast<uint32_t>(second);
+        }
+    }
+
+    template<typename Word>
+    static inline Word LoadAlignedPaletteIndexWord(const PaletteIndex* src)
+    {
+        Word result;
+        std::memcpy(&result, std::assume_aligned<alignof(Word)>(src), sizeof(result));
+        return result;
+    }
+
+    template<size_t Index, typename Word>
+    static constexpr uint32_t ExtractPaletteIndex(Word packedIndices)
+    {
+        constexpr size_t byteIndex = Index % sizeof(Word);
+        constexpr size_t shift = std::endian::native == std::endian::big
+            ? (sizeof(Word) - byteIndex - 1) * 8
+            : byteIndex * 8;
+        return (packedIndices >> shift) & 0xFF;
+    }
+
+    static inline void LoadFourPaletteIndices(
+        const PaletteIndex* src, uint32_t& index0, uint32_t& index1, uint32_t& index2, uint32_t& index3)
+    {
+        const auto packedIndices = LoadAlignedPaletteIndexWord<uint32_t>(src);
+        index0 = ExtractPaletteIndex<0>(packedIndices);
+        index1 = ExtractPaletteIndex<1>(packedIndices);
+        index2 = ExtractPaletteIndex<2>(packedIndices);
+        index3 = ExtractPaletteIndex<3>(packedIndices);
+    }
+
+    static inline void LoadEightPaletteIndices(
+        const PaletteIndex* src, uint32_t& index0, uint32_t& index1, uint32_t& index2, uint32_t& index3,
+        uint32_t& index4, uint32_t& index5, uint32_t& index6, uint32_t& index7)
+    {
+        if constexpr (sizeof(uintptr_t) == 8)
+        {
+            const auto packedIndices = LoadAlignedPaletteIndexWord<uint64_t>(src);
+            index0 = ExtractPaletteIndex<0>(packedIndices);
+            index1 = ExtractPaletteIndex<1>(packedIndices);
+            index2 = ExtractPaletteIndex<2>(packedIndices);
+            index3 = ExtractPaletteIndex<3>(packedIndices);
+            index4 = ExtractPaletteIndex<4>(packedIndices);
+            index5 = ExtractPaletteIndex<5>(packedIndices);
+            index6 = ExtractPaletteIndex<6>(packedIndices);
+            index7 = ExtractPaletteIndex<7>(packedIndices);
+        }
+        else
+        {
+            LoadFourPaletteIndices(src, index0, index1, index2, index3);
+            LoadFourPaletteIndices(src + 4, index4, index5, index6, index7);
+        }
+    }
+
+    static uint64_t PackFourPixels(uint16_t pixel0, uint16_t pixel1, uint16_t pixel2, uint16_t pixel3)
+    {
+        const auto pair01 = PackTwoPixels(pixel0, pixel1);
+        const auto pair23 = PackTwoPixels(pixel2, pixel3);
+        if constexpr (std::endian::native == std::endian::little)
+        {
+            return static_cast<uint64_t>(pair01) | (static_cast<uint64_t>(pair23) << 32);
+        }
+        else
+        {
+            return (static_cast<uint64_t>(pair01) << 32) | pair23;
+        }
+    }
+
+    static uint64_t PackTwoPixels(uint32_t pixel0, uint32_t pixel1)
+    {
+        if constexpr (std::endian::native == std::endian::little)
+        {
+            return static_cast<uint64_t>(pixel0) | (static_cast<uint64_t>(pixel1) << 32);
+        }
+        else
+        {
+            return (static_cast<uint64_t>(pixel0) << 32) | pixel1;
+        }
+    }
+
+    static inline void StoreEightPixels(
+        uint32_t* dst, uint32_t pixel0, uint32_t pixel1, uint32_t pixel2, uint32_t pixel3, uint32_t pixel4,
+        uint32_t pixel5, uint32_t pixel6, uint32_t pixel7)
+    {
+        if constexpr (sizeof(uintptr_t) == 8)
+        {
+            const auto pair01 = PackTwoPixels(pixel0, pixel1);
+            const auto pair23 = PackTwoPixels(pixel2, pixel3);
+            const auto pair45 = PackTwoPixels(pixel4, pixel5);
+            const auto pair67 = PackTwoPixels(pixel6, pixel7);
+            std::memcpy(dst, &pair01, sizeof(pair01));
+            std::memcpy(dst + 2, &pair23, sizeof(pair23));
+            std::memcpy(dst + 4, &pair45, sizeof(pair45));
+            std::memcpy(dst + 6, &pair67, sizeof(pair67));
+        }
+        else
+        {
+            dst[0] = pixel0;
+            dst[1] = pixel1;
+            dst[2] = pixel2;
+            dst[3] = pixel3;
+            dst[4] = pixel4;
+            dst[5] = pixel5;
+            dst[6] = pixel6;
+            dst[7] = pixel7;
+        }
+    }
+
+    static inline void StoreEightPixels(
+        uint8_t* dst, uint16_t pixel0, uint16_t pixel1, uint16_t pixel2, uint16_t pixel3, uint16_t pixel4,
+        uint16_t pixel5, uint16_t pixel6, uint16_t pixel7)
+    {
+        if constexpr (sizeof(uintptr_t) == 8)
+        {
+            const auto pixels0123 = PackFourPixels(pixel0, pixel1, pixel2, pixel3);
+            const auto pixels4567 = PackFourPixels(pixel4, pixel5, pixel6, pixel7);
+            std::memcpy(dst, &pixels0123, sizeof(pixels0123));
+            std::memcpy(dst + 8, &pixels4567, sizeof(pixels4567));
+        }
+        else
+        {
+            const auto pair01 = PackTwoPixels(pixel0, pixel1);
+            const auto pair23 = PackTwoPixels(pixel2, pixel3);
+            const auto pair45 = PackTwoPixels(pixel4, pixel5);
+            const auto pair67 = PackTwoPixels(pixel6, pixel7);
+            std::memcpy(dst, &pair01, sizeof(pair01));
+            std::memcpy(dst + 4, &pair23, sizeof(pair23));
+            std::memcpy(dst + 8, &pair45, sizeof(pair45));
+            std::memcpy(dst + 12, &pair67, sizeof(pair67));
         }
     }
 
@@ -603,12 +732,42 @@ private:
             {
                 auto* dst = reinterpret_cast<uint32_t*>(row);
                 int32_t x = 0;
+                if constexpr (sizeof(uintptr_t) == 8)
+                {
+                    while (width - x >= 8 && (reinterpret_cast<uintptr_t>(src) & 7) != 0)
+                    {
+                        *dst++ = palette[EnumValue(*src++)];
+                        x++;
+                    }
+                }
+                while (x < width && (reinterpret_cast<uintptr_t>(src) & 3) != 0)
+                {
+                    *dst++ = palette[EnumValue(*src++)];
+                    x++;
+                }
+                for (; width - x >= 8; x += 8)
+                {
+                    uint32_t index0, index1, index2, index3;
+                    uint32_t index4, index5, index6, index7;
+                    LoadEightPaletteIndices(src, index0, index1, index2, index3, index4, index5, index6, index7);
+
+                    const auto c0 = palette[index0];
+                    const auto c1 = palette[index1];
+                    const auto c2 = palette[index2];
+                    const auto c3 = palette[index3];
+                    const auto c4 = palette[index4];
+                    const auto c5 = palette[index5];
+                    const auto c6 = palette[index6];
+                    const auto c7 = palette[index7];
+                    StoreEightPixels(dst, c0, c1, c2, c3, c4, c5, c6, c7);
+                    src += 8;
+                    dst += 8;
+                }
                 for (; width - x >= 4; x += 4)
                 {
-                    const auto index0 = EnumValue(*src++);
-                    const auto index1 = EnumValue(*src++);
-                    const auto index2 = EnumValue(*src++);
-                    const auto index3 = EnumValue(*src++);
+                    uint32_t index0, index1, index2, index3;
+                    LoadFourPaletteIndices(src, index0, index1, index2, index3);
+                    src += 4;
                     const auto c0 = palette[index0];
                     const auto c1 = palette[index1];
                     const auto c2 = palette[index2];
@@ -623,12 +782,40 @@ private:
             {
                 auto* dst = row;
                 int32_t x = 0;
+                if constexpr (sizeof(uintptr_t) == 8)
+                {
+                    while (width - x >= 8 && (reinterpret_cast<uintptr_t>(src) & 7) != 0)
+                    {
+                        const auto colour = palette[EnumValue(*src++)];
+                        std::memcpy(dst, &colour, sizeof(colour));
+                        dst += sizeof(colour);
+                        x++;
+                    }
+                }
+                while (x < width && (reinterpret_cast<uintptr_t>(src) & 3) != 0)
+                {
+                    const auto colour = palette[EnumValue(*src++)];
+                    std::memcpy(dst, &colour, sizeof(colour));
+                    dst += sizeof(colour);
+                    x++;
+                }
+                for (; width - x >= 8; x += 8)
+                {
+                    uint32_t index0, index1, index2, index3;
+                    uint32_t index4, index5, index6, index7;
+                    LoadEightPaletteIndices(src, index0, index1, index2, index3, index4, index5, index6, index7);
+
+                    StoreEightPixels(
+                        dst, palette[index0], palette[index1], palette[index2], palette[index3], palette[index4],
+                        palette[index5], palette[index6], palette[index7]);
+                    src += 8;
+                    dst += 16;
+                }
                 for (; width - x >= 4; x += 4)
                 {
-                    const auto index0 = EnumValue(*src++);
-                    const auto index1 = EnumValue(*src++);
-                    const auto index2 = EnumValue(*src++);
-                    const auto index3 = EnumValue(*src++);
+                    uint32_t index0, index1, index2, index3;
+                    LoadFourPaletteIndices(src, index0, index1, index2, index3);
+                    src += 4;
                     const auto packed01 = PackTwoPixels(palette[index0], palette[index1]);
                     const auto packed23 = PackTwoPixels(palette[index2], palette[index3]);
                     std::memcpy(dst, &packed01, sizeof(packed01));
