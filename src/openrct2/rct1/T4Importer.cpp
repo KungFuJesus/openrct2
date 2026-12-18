@@ -21,6 +21,7 @@
 #include "../ride/TrackDesignRepository.h"
 #include "../sawyer_coding/SawyerChunkReader.h"
 
+#include <algorithm>
 #include <cassert>
 
 using namespace OpenRCT2;
@@ -251,8 +252,9 @@ namespace OpenRCT2::RCT1
                 + getAdditionalZeroCars(td4Base.VehicleType);
             td->operation.minWaitingTime = td4Base.MinWaitingTime;
             td->operation.maxWaitingTime = td4Base.MaxWaitingTime;
-            td->operation.operationSetting = std::min(
-                td4Base.OperationSetting, GetRideTypeDescriptor(td->trackAndVehicle.rtdIndex).OperatingSettings.MaxValue);
+            const auto& operatingSettings = GetRideTypeDescriptor(td->trackAndVehicle.rtdIndex).OperatingSettings;
+            td->operation.operationSetting = std::clamp(
+                td4Base.OperationSetting, operatingSettings.MinValue, operatingSettings.MaxValue);
             td->statistics.maxSpeed = td4Base.MaxSpeed;
             td->statistics.averageSpeed = td4Base.AverageSpeed;
             td->statistics.rideLength = td4Base.RideLength;
@@ -274,8 +276,8 @@ namespace OpenRCT2::RCT1
             td->statistics.spaceRequired.setNull();
             td->operation.liftHillSpeed = 5;
             td->operation.numCircuits = 1;
-            td->operation.operationSetting = std::min(
-                td->operation.operationSetting, GetRideTypeDescriptor(td->trackAndVehicle.rtdIndex).OperatingSettings.MaxValue);
+            td->operation.operationSetting = std::clamp(
+                td->operation.operationSetting, operatingSettings.MinValue, operatingSettings.MaxValue);
 
             const auto& rtd = GetRideTypeDescriptor(td->trackAndVehicle.rtdIndex);
             if (rtd.specialType == RtdSpecialType::maze)

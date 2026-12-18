@@ -24,6 +24,7 @@
 #include "../ride/TrackDesignRepository.h"
 #include "../sawyer_coding/SawyerChunkReader.h"
 
+#include <algorithm>
 #include <mutex>
 
 using namespace OpenRCT2;
@@ -250,8 +251,9 @@ namespace OpenRCT2::RCT2
             }
             td->version = version;
 
-            td->operation.operationSetting = std::min(
-                td->operation.operationSetting, GetRideTypeDescriptor(td->trackAndVehicle.rtdIndex).OperatingSettings.MaxValue);
+            const auto& operatingSettings = GetRideTypeDescriptor(td->trackAndVehicle.rtdIndex).OperatingSettings;
+            td->operation.operationSetting = std::clamp(
+                td->operation.operationSetting, operatingSettings.MinValue, operatingSettings.MaxValue);
 
             const auto& rtd = GetRideTypeDescriptor(td->trackAndVehicle.rtdIndex);
             if (rtd.specialType == RtdSpecialType::maze)
