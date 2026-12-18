@@ -105,7 +105,7 @@ void EntityPaintSetup(PaintSession& session, const CoordsXY& pos)
             }
         }
 
-        auto screenCoords = Translate3DTo2DWithZ(session.CurrentRotation, entity->getLocation());
+        auto screenCoords = Translate3DTo2DWithZ(session.CurrentRotation, entityPos);
         auto spriteRect = ScreenRect(
             screenCoords - ScreenCoordsXY{ entity->spriteData.width, entity->spriteData.heightMin },
             screenCoords + ScreenCoordsXY{ entity->spriteData.width, entity->spriteData.heightMax });
