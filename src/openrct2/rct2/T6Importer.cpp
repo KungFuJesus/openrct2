@@ -9,6 +9,7 @@
 
 #include "../Diagnostic.h"
 #include "../TrackImporter.h"
+#include "../core/Endianness.h"
 #include "../core/FileStream.h"
 #include "../core/MemoryStream.h"
 #include "../core/Path.hpp"
@@ -36,12 +37,19 @@ namespace OpenRCT2::RCT2
 {
     static std::mutex _objectLookupMutex;
 
+    static void swapObjectEntry(RCTObjectEntry& entry)
+    {
+        entry.flags = SWAP_IF_BE(entry.flags);
+        entry.checksum = SWAP_IF_BE(entry.checksum);
+    }
+
     static void swapTD6(TD6Track &td6)
     {
         td6.Flags = ByteSwapBE(td6.Flags);
         td6.RideLength = ByteSwapBE(td6.RideLength);
         td6.UpkeepCost = ByteSwapBE(td6.UpkeepCost);
         td6.Flags2 = ByteSwapBE(td6.Flags2);
+        swapObjectEntry(td6.VehicleObject);
     }
 
     /**
@@ -116,6 +124,8 @@ namespace OpenRCT2::RCT2
             {
                 _stream.SetPosition(_stream.GetPosition() - 1);
                 _stream.Read(&t6EntranceElement, sizeof(TD6EntranceElement));
+                t6EntranceElement.x = SWAP_IF_BE(t6EntranceElement.x);
+                t6EntranceElement.y = SWAP_IF_BE(t6EntranceElement.y);
                 TrackDesignEntranceElement entranceElement{};
                 auto xy = CoordsXY(t6EntranceElement.x, t6EntranceElement.y);
                 auto z = (t6EntranceElement.z == -128) ? -1 : t6EntranceElement.z;
@@ -132,6 +142,7 @@ namespace OpenRCT2::RCT2
                 _stream.SetPosition(_stream.GetPosition() - 1);
                 TD6SceneryElement t6SceneryElement{};
                 _stream.Read(&t6SceneryElement, sizeof(TD6SceneryElement));
+                swapObjectEntry(t6SceneryElement.SceneryObject);
                 TrackDesignSceneryElement sceneryElement{};
                 sceneryElement.sceneryObject = ObjectEntryDescriptor(t6SceneryElement.SceneryObject);
                 TileCoordsXYZ tileCoords = { t6SceneryElement.x, t6SceneryElement.y, t6SceneryElement.z };
