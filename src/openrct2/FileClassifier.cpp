@@ -14,12 +14,14 @@
 #include "core/FileStream.h"
 #include "core/Path.hpp"
 #include "core/String.hpp"
-#include "park/ParkFile.h"
 #include "rct1/RCT1File.h"
 #include "rct2/RCT2.h"
 #include "ride/TrackDesign.h"
 #include "sawyer_coding/SawyerChunkReader.h"
 #include "sawyer_coding/SawyerCoding.h"
+
+#include <array>
+#include <cstdint>
 
 using namespace OpenRCT2;
 using namespace OpenRCT2::SawyerCoding;
@@ -82,8 +84,9 @@ static bool TryClassifyAsPark(IStream* stream, ClassifiedFileInfo* result)
     uint64_t originalPosition = stream->GetPosition();
     try
     {
-        auto magic = stream->ReadValue<uint32_t>();
-        if (magic == kParkFileMagic)
+        std::array<uint8_t, 4> magic{};
+        stream->Read(magic.data(), magic.size());
+        if (magic == std::array<uint8_t, 4>{ 'P', 'A', 'R', 'K' })
         {
             result->Type = FileType::park;
             result->Version = 0;
