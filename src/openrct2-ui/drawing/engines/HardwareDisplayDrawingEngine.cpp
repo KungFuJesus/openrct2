@@ -14,10 +14,28 @@
 #include <SDL_surface.h>
 #include <SDL_video.h>
 #include <SDL_version.h>
+#ifndef DISABLE_OPENGL
+    // Avoid colliding with OpenRCT2's dynamically loaded OpenGL symbols when LTO
+    // sees the core GL declarations from SDL_opengl.h.
+    #define glGetError __hardwareDisplay_glGetError
+    #define glGetIntegerv __hardwareDisplay_glGetIntegerv
+    #define glPixelStorei __hardwareDisplay_glPixelStorei
+    #define glTexSubImage2D __hardwareDisplay_glTexSubImage2D
+    #include <SDL_opengl.h>
+    #undef glGetError
+    #undef glGetIntegerv
+    #undef glPixelStorei
+    #undef glTexSubImage2D
+    #undef CreateWindow
+    #undef CreateDirectory
+    #undef GetMessage
+#endif
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <openrct2/Diagnostic.h>
 #include <openrct2/Game.h>
@@ -58,6 +76,38 @@ private:
     uint16_t _paletteHWMapped16[256] = { 0 };
     uint32_t _lightPaletteHWMapped[256] = { 0 };
 
+#ifndef DISABLE_OPENGL
+    struct PixelBufferFunctions
+    {
+        using GenBuffersProc = void(APIENTRYP)(GLsizei, GLuint*);
+        using BindBufferProc = void(APIENTRYP)(GLenum, GLuint);
+        using BufferDataProc = void(APIENTRYP)(GLenum, GLsizeiptr, const void*, GLenum);
+        using MapBufferProc = void*(APIENTRYP)(GLenum, GLenum);
+        using UnmapBufferProc = GLboolean(APIENTRYP)(GLenum);
+        using GetErrorProc = GLenum(APIENTRYP)();
+        using GetIntegervProc = void(APIENTRYP)(GLenum, GLint*);
+        using PixelStoreiProc = void(APIENTRYP)(GLenum, GLint);
+        using TexSubImage2DProc = void(APIENTRYP)(
+            GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void*);
+
+        GenBuffersProc GenBuffers{};
+        BindBufferProc BindBuffer{};
+        BufferDataProc BufferData{};
+        MapBufferProc MapBuffer{};
+        UnmapBufferProc UnmapBuffer{};
+        GetErrorProc GetError{};
+        GetIntegervProc GetIntegerv{};
+        PixelStoreiProc PixelStorei{};
+        TexSubImage2DProc TexSubImage2D{};
+    };
+
+    PixelBufferFunctions _pixelBufferFunctions;
+    std::array<GLuint, 3> _pixelUnpackBuffers{};
+    size_t _pixelUnpackBufferSize{};
+    size_t _nextPixelUnpackBuffer{};
+    bool _pixelBufferUploadAvailable{};
+#endif
+
     bool _useVsync = true;
 
     std::vector<uint32_t> _dirtyVisualsTime;
@@ -90,11 +140,24 @@ public:
 
     void Initialise() override
     {
+#ifndef DISABLE_OPENGL
+        _pixelBufferFunctions = {};
+        _pixelUnpackBuffers = {};
+        _pixelUnpackBufferSize = 0;
+        _nextPixelUnpackBuffer = 0;
+        _pixelBufferUploadAvailable = false;
+#endif
         _sdlRenderer = SDL_CreateRenderer(_window, -1, SDL_RENDERER_ACCELERATED | (_useVsync ? SDL_RENDERER_PRESENTVSYNC : 0));
         if (_sdlRenderer == nullptr)
         {
             LOG_WARNING("Unable to create accelerated SDL renderer: %s; trying direct software surface rendering", SDL_GetError());
         }
+#ifndef DISABLE_OPENGL
+        else
+        {
+            InitialisePixelBufferUploads();
+        }
+#endif
     }
 
     void SetVSync(bool vsync) override
@@ -193,6 +256,23 @@ public:
             }
         }
 
+#ifndef DISABLE_OPENGL
+        // RGBA32 has the same byte layout as GL_RGBA/GL_UNSIGNED_BYTE on both
+        // endian variants. Keep SDL's existing format choice unless the renderer
+        // supports RGBA32 and the selected format is already 32-bit.
+        if (_pixelBufferUploadAvailable && SDL_BYTESPERPIXEL(pixelFormat) == 4)
+        {
+            for (uint32_t i = 0; i < rendererInfo.num_texture_formats; i++)
+            {
+                if (rendererInfo.texture_formats[i] == SDL_PIXELFORMAT_RGBA32)
+                {
+                    pixelFormat = SDL_PIXELFORMAT_RGBA32;
+                    break;
+                }
+            }
+        }
+#endif
+
         ScaleQuality scaleQuality = GetContext()->GetUiContext().GetScaleQuality();
         if (scaleQuality == ScaleQuality::smoothNearestNeighbour)
         {
@@ -242,6 +322,11 @@ public:
         uint32_t format;
         SDL_QueryTexture(_screenTexture, &format, nullptr, nullptr, nullptr);
         _screenTextureFormat = SDL_AllocFormat(format);
+#ifndef DISABLE_OPENGL
+        _pixelBufferUploadAvailable &= format == SDL_PIXELFORMAT_RGBA32;
+        if (_pixelBufferUploadAvailable)
+            LOG_VERBOSE("Using OpenGL pixel buffer objects for screen texture uploads");
+#endif
 
         X8DrawingEngine::Resize(width, height);
         ResetPresentationDirtyGrid(width, height);
@@ -499,16 +584,28 @@ private:
         {
             auto dirtyRects = CollectPresentationDirtyRects(gShowDirtyVisuals);
             bool convertedAllRects = true;
-            for (const auto& rect : dirtyRects)
+#ifndef DISABLE_OPENGL
+            if (_pixelBufferUploadAvailable && !dirtyRects.empty())
             {
-                if (_screenTextureFormat->BytesPerPixel == 2)
+                convertedAllRects = CopyBitsToTextureRectsPbo(_screenTexture, _bits, _pitch, dirtyRects,
+                    _paletteHWMapped);
+                if (!convertedAllRects)
+                    _pixelBufferUploadAvailable = false;
+            }
+            else
+#endif
+            {
+                for (const auto& rect : dirtyRects)
                 {
-                    convertedAllRects &=
-                        CopyBitsToTextureRect(_screenTexture, _bits, _pitch, rect, _paletteHWMapped16);
-                }
-                else
-                {
-                    convertedAllRects &= CopyBitsToTextureRect(_screenTexture, _bits, _pitch, rect, _paletteHWMapped);
+                    if (_screenTextureFormat->BytesPerPixel == 2)
+                    {
+                        convertedAllRects &=
+                            CopyBitsToTextureRect(_screenTexture, _bits, _pitch, rect, _paletteHWMapped16);
+                    }
+                    else
+                    {
+                        convertedAllRects &= CopyBitsToTextureRect(_screenTexture, _bits, _pitch, rect, _paletteHWMapped);
+                    }
                 }
             }
             if (!convertedAllRects && !dirtyRects.empty())
@@ -847,6 +944,147 @@ private:
         }
         return false;
     }
+
+#ifndef DISABLE_OPENGL
+    void InitialisePixelBufferUploads()
+    {
+        SDL_RendererInfo rendererInfo{};
+        if (SDL_GetRendererInfo(_sdlRenderer, &rendererInfo) < 0 || rendererInfo.name == nullptr
+            || std::strcmp(rendererInfo.name, "opengl") != 0)
+        {
+            return;
+        }
+
+        _pixelBufferFunctions.GenBuffers =
+            reinterpret_cast<PixelBufferFunctions::GenBuffersProc>(SDL_GL_GetProcAddress("glGenBuffers"));
+        _pixelBufferFunctions.BindBuffer =
+            reinterpret_cast<PixelBufferFunctions::BindBufferProc>(SDL_GL_GetProcAddress("glBindBuffer"));
+        _pixelBufferFunctions.BufferData =
+            reinterpret_cast<PixelBufferFunctions::BufferDataProc>(SDL_GL_GetProcAddress("glBufferData"));
+        _pixelBufferFunctions.MapBuffer =
+            reinterpret_cast<PixelBufferFunctions::MapBufferProc>(SDL_GL_GetProcAddress("glMapBuffer"));
+        _pixelBufferFunctions.UnmapBuffer =
+            reinterpret_cast<PixelBufferFunctions::UnmapBufferProc>(SDL_GL_GetProcAddress("glUnmapBuffer"));
+        _pixelBufferFunctions.GetError =
+            reinterpret_cast<PixelBufferFunctions::GetErrorProc>(SDL_GL_GetProcAddress("glGetError"));
+        _pixelBufferFunctions.GetIntegerv =
+            reinterpret_cast<PixelBufferFunctions::GetIntegervProc>(SDL_GL_GetProcAddress("glGetIntegerv"));
+        _pixelBufferFunctions.PixelStorei =
+            reinterpret_cast<PixelBufferFunctions::PixelStoreiProc>(SDL_GL_GetProcAddress("glPixelStorei"));
+        _pixelBufferFunctions.TexSubImage2D =
+            reinterpret_cast<PixelBufferFunctions::TexSubImage2DProc>(SDL_GL_GetProcAddress("glTexSubImage2D"));
+        _pixelBufferUploadAvailable = _pixelBufferFunctions.GenBuffers != nullptr
+            && _pixelBufferFunctions.BindBuffer != nullptr && _pixelBufferFunctions.BufferData != nullptr
+            && _pixelBufferFunctions.MapBuffer != nullptr && _pixelBufferFunctions.UnmapBuffer != nullptr
+            && _pixelBufferFunctions.GetError != nullptr && _pixelBufferFunctions.GetIntegerv != nullptr
+            && _pixelBufferFunctions.PixelStorei != nullptr && _pixelBufferFunctions.TexSubImage2D != nullptr;
+        if (_pixelBufferUploadAvailable)
+        {
+            while (_pixelBufferFunctions.GetError() != GL_NO_ERROR)
+            {
+            }
+            GLint binding = 0;
+            _pixelBufferFunctions.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &binding);
+            _pixelBufferUploadAvailable = _pixelBufferFunctions.GetError() == GL_NO_ERROR;
+        }
+    }
+
+    bool CopyBitsToTextureRectsPbo(SDL_Texture* texture, const PaletteIndex* src, int32_t srcPitch,
+        const std::vector<SDL_Rect>& rects, const uint32_t* palette)
+    {
+        const auto bufferSize = static_cast<uint64_t>(_width) * _height * sizeof(uint32_t);
+        if (bufferSize > static_cast<uint64_t>(std::numeric_limits<GLsizeiptr>::max()))
+            return false;
+
+#if SDL_VERSION_ATLEAST(2, 0, 10)
+        if (SDL_RenderFlush(_sdlRenderer) < 0)
+            return false;
+#endif
+
+        float textureWidth = 1.0f;
+        float textureHeight = 1.0f;
+        if (SDL_GL_BindTexture(texture, &textureWidth, &textureHeight) < 0)
+            return false;
+
+        const auto& gl = _pixelBufferFunctions;
+        if (_pixelUnpackBuffers[0] == 0 || _pixelUnpackBuffers[1] == 0 || _pixelUnpackBuffers[2] == 0)
+        {
+            gl.GenBuffers(static_cast<GLsizei>(_pixelUnpackBuffers.size()), _pixelUnpackBuffers.data());
+            if (_pixelUnpackBuffers[0] == 0 || _pixelUnpackBuffers[1] == 0 || _pixelUnpackBuffers[2] == 0)
+            {
+                SDL_GL_UnbindTexture(texture);
+                return false;
+            }
+        }
+
+        GLint previousBuffer = 0;
+        GLint previousAlignment = 4;
+        GLint previousRowLength = 0;
+        GLint previousSkipRows = 0;
+        GLint previousSkipPixels = 0;
+        gl.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &previousBuffer);
+        gl.GetIntegerv(GL_UNPACK_ALIGNMENT, &previousAlignment);
+        gl.GetIntegerv(GL_UNPACK_ROW_LENGTH, &previousRowLength);
+        gl.GetIntegerv(GL_UNPACK_SKIP_ROWS, &previousSkipRows);
+        gl.GetIntegerv(GL_UNPACK_SKIP_PIXELS, &previousSkipPixels);
+
+        const auto buffer = _pixelUnpackBuffers[_nextPixelUnpackBuffer];
+        _nextPixelUnpackBuffer = (_nextPixelUnpackBuffer + 1) % _pixelUnpackBuffers.size();
+        gl.BindBuffer(GL_PIXEL_UNPACK_BUFFER, buffer);
+        if (_pixelUnpackBufferSize != static_cast<size_t>(bufferSize))
+        {
+            for (const auto pbo : _pixelUnpackBuffers)
+            {
+                gl.BindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+                gl.BufferData(GL_PIXEL_UNPACK_BUFFER, static_cast<GLsizeiptr>(bufferSize), nullptr, GL_STREAM_DRAW);
+            }
+            _pixelUnpackBufferSize = static_cast<size_t>(bufferSize);
+            gl.BindBuffer(GL_PIXEL_UNPACK_BUFFER, buffer);
+        }
+
+        auto* pixels = static_cast<uint8_t*>(gl.MapBuffer(GL_PIXEL_UNPACK_BUFFER, GL_WRITE_ONLY));
+        if (pixels == nullptr)
+        {
+            gl.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(previousBuffer));
+            SDL_GL_UnbindTexture(texture);
+            return false;
+        }
+
+        const auto pixelPitch = static_cast<int32_t>(_width * sizeof(uint32_t));
+        for (const auto& rect : rects)
+        {
+            auto* dst = pixels + static_cast<size_t>(rect.y) * pixelPitch + rect.x * sizeof(uint32_t);
+            const auto* source = src + rect.y * srcPitch + rect.x;
+            CopyBitsToPixels(dst, pixelPitch, source, srcPitch, rect.w, rect.h, palette);
+        }
+
+        if (gl.UnmapBuffer(GL_PIXEL_UNPACK_BUFFER) == GL_FALSE)
+        {
+            gl.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(previousBuffer));
+            SDL_GL_UnbindTexture(texture);
+            return false;
+        }
+
+        const auto textureTarget = textureWidth > 1.0f || textureHeight > 1.0f ? GL_TEXTURE_RECTANGLE_ARB : GL_TEXTURE_2D;
+        gl.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        gl.PixelStorei(GL_UNPACK_ROW_LENGTH, static_cast<GLint>(_width));
+        gl.PixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+        gl.PixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        for (const auto& rect : rects)
+        {
+            const auto offset = (static_cast<size_t>(rect.y) * _width + rect.x) * sizeof(uint32_t);
+            gl.TexSubImage2D(textureTarget, 0, rect.x, rect.y, rect.w, rect.h, GL_RGBA, GL_UNSIGNED_BYTE,
+                reinterpret_cast<const void*>(static_cast<uintptr_t>(offset)));
+        }
+        gl.PixelStorei(GL_UNPACK_ROW_LENGTH, previousRowLength);
+        gl.PixelStorei(GL_UNPACK_SKIP_ROWS, previousSkipRows);
+        gl.PixelStorei(GL_UNPACK_SKIP_PIXELS, previousSkipPixels);
+        gl.PixelStorei(GL_UNPACK_ALIGNMENT, previousAlignment);
+        gl.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(previousBuffer));
+        SDL_GL_UnbindTexture(texture);
+        return true;
+    }
+#endif
 
     uint32_t GetDirtyVisualTime(uint32_t x, uint32_t y)
     {
