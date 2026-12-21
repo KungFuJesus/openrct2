@@ -1602,19 +1602,24 @@ namespace OpenRCT2::RCT1
                     {
                         // This is the equivalent of MapGetFirstElementAt(x, y), but on S4 data.
                         RCT12TileElement* srcElement = tilePointerIndex.GetFirstElementAt(coords);
-                        do
+                        while (srcElement != nullptr)
                         {
-                            if (srcElement->baseHeight == Limits::kMaxElementHeight)
-                                continue;
+                            const bool lastForTile = srcElement->isLastForTile();
+                            if (srcElement->baseHeight != Limits::kMaxElementHeight)
+                            {
+                                // Reserve 8 elements for import
+                                auto originalSize = tileElements.size();
+                                tileElements.resize(originalSize + 16);
+                                auto dstElement = tileElements.data() + originalSize;
+                                auto numAddedElements = ImportTileElement(dstElement, srcElement);
+                                tileElements.resize(originalSize + numAddedElements);
+                                tileAdded = true;
+                            }
 
-                            // Reserve 8 elements for import
-                            auto originalSize = tileElements.size();
-                            tileElements.resize(originalSize + 16);
-                            auto dstElement = tileElements.data() + originalSize;
-                            auto numAddedElements = ImportTileElement(dstElement, srcElement);
-                            tileElements.resize(originalSize + numAddedElements);
-                            tileAdded = true;
-                        } while (!(srcElement++)->isLastForTile());
+                            if (lastForTile)
+                                break;
+                            ++srcElement;
+                        }
                     }
 
                     if (!tileAdded)
