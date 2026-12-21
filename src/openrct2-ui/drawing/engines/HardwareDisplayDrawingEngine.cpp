@@ -106,6 +106,7 @@ private:
     size_t _pixelUnpackBufferSize{};
     size_t _nextPixelUnpackBuffer{};
     bool _pixelBufferUploadAvailable{};
+    bool _pixelBufferUploadLogged{};
 #endif
 
     bool _useVsync = true;
@@ -146,6 +147,7 @@ public:
         _pixelUnpackBufferSize = 0;
         _nextPixelUnpackBuffer = 0;
         _pixelBufferUploadAvailable = false;
+        _pixelBufferUploadLogged = false;
 #endif
         _sdlRenderer = SDL_CreateRenderer(_window, -1, SDL_RENDERER_ACCELERATED | (_useVsync ? SDL_RENDERER_PRESENTVSYNC : 0));
         if (_sdlRenderer == nullptr)
@@ -257,19 +259,42 @@ public:
         }
 
 #ifndef DISABLE_OPENGL
-        // RGBA32 has the same byte layout as GL_RGBA/GL_UNSIGNED_BYTE on both
-        // endian variants. Keep SDL's existing format choice unless the renderer
-        // supports RGBA32 and the selected format is already 32-bit.
-        if (_pixelBufferUploadAvailable && SDL_BYTESPERPIXEL(pixelFormat) == 4)
+        // Prefer a 32-bit format that has a direct GL upload representation so
+        // a 16-bit display format does not disable PBO uploads.
+        if (_pixelBufferUploadAvailable)
         {
+#if SDL_BYTEORDER == SDL_BIG_ENDIAN
+            constexpr uint32_t preferredPboFormat = SDL_PIXELFORMAT_ARGB8888;
+#else
+            constexpr uint32_t preferredPboFormat = SDL_PIXELFORMAT_RGBA32;
+#endif
+            bool compatibleFormatSupported = false;
             for (uint32_t i = 0; i < rendererInfo.num_texture_formats; i++)
             {
-                if (rendererInfo.texture_formats[i] == SDL_PIXELFORMAT_RGBA32)
+                if (rendererInfo.texture_formats[i] == preferredPboFormat)
                 {
-                    pixelFormat = SDL_PIXELFORMAT_RGBA32;
+                    compatibleFormatSupported = true;
+                    pixelFormat = preferredPboFormat;
                     break;
                 }
             }
+            if (!compatibleFormatSupported)
+            {
+                const auto fallbackPboFormat = preferredPboFormat == SDL_PIXELFORMAT_RGBA32
+                    ? SDL_PIXELFORMAT_ARGB8888
+                    : SDL_PIXELFORMAT_RGBA32;
+                for (uint32_t i = 0; i < rendererInfo.num_texture_formats; i++)
+                {
+                    if (rendererInfo.texture_formats[i] == fallbackPboFormat)
+                    {
+                        compatibleFormatSupported = true;
+                        pixelFormat = fallbackPboFormat;
+                        break;
+                    }
+                }
+            }
+            if (!compatibleFormatSupported)
+                LOG_VERBOSE("OpenGL PBO uploads unavailable: renderer advertises no compatible 32-bit pixel format");
         }
 #endif
 
@@ -323,9 +348,12 @@ public:
         SDL_QueryTexture(_screenTexture, &format, nullptr, nullptr, nullptr);
         _screenTextureFormat = SDL_AllocFormat(format);
 #ifndef DISABLE_OPENGL
-        _pixelBufferUploadAvailable &= format == SDL_PIXELFORMAT_RGBA32;
+        _pixelBufferUploadAvailable &= format == SDL_PIXELFORMAT_RGBA32 || format == SDL_PIXELFORMAT_ARGB8888;
         if (_pixelBufferUploadAvailable)
             LOG_VERBOSE("Using OpenGL pixel buffer objects for screen texture uploads");
+        else if (format != SDL_PIXELFORMAT_RGBA32 && format != SDL_PIXELFORMAT_ARGB8888)
+            LOG_VERBOSE("OpenGL PBO uploads unavailable: screen texture format is %s",
+                SDL_GetPixelFormatName(format));
 #endif
 
         X8DrawingEngine::Resize(width, height);
@@ -587,10 +615,20 @@ private:
 #ifndef DISABLE_OPENGL
             if (_pixelBufferUploadAvailable && !dirtyRects.empty())
             {
+                const char* failureReason = nullptr;
                 convertedAllRects = CopyBitsToTextureRectsPbo(_screenTexture, _bits, _pitch, dirtyRects,
-                    _paletteHWMapped);
+                    _paletteHWMapped, failureReason);
                 if (!convertedAllRects)
+                {
+                    LOG_VERBOSE("OpenGL PBO upload failed (%s); disabling PBO uploads",
+                        failureReason != nullptr ? failureReason : "unknown reason");
                     _pixelBufferUploadAvailable = false;
+                }
+                else if (!_pixelBufferUploadLogged)
+                {
+                    LOG_VERBOSE("Submitted screen texture upload through the OpenGL PBO path");
+                    _pixelBufferUploadLogged = true;
+                }
             }
             else
 #endif
@@ -949,9 +987,15 @@ private:
     void InitialisePixelBufferUploads()
     {
         SDL_RendererInfo rendererInfo{};
-        if (SDL_GetRendererInfo(_sdlRenderer, &rendererInfo) < 0 || rendererInfo.name == nullptr
-            || std::strcmp(rendererInfo.name, "opengl") != 0)
+        if (SDL_GetRendererInfo(_sdlRenderer, &rendererInfo) < 0)
         {
+            LOG_VERBOSE("OpenGL PBO uploads unavailable: SDL_GetRendererInfo failed: %s", SDL_GetError());
+            return;
+        }
+        if (rendererInfo.name == nullptr || std::strcmp(rendererInfo.name, "opengl") != 0)
+        {
+            LOG_VERBOSE("OpenGL PBO uploads unavailable: SDL renderer is %s",
+                rendererInfo.name != nullptr ? rendererInfo.name : "(unknown)");
             return;
         }
 
@@ -978,6 +1022,11 @@ private:
             && _pixelBufferFunctions.MapBuffer != nullptr && _pixelBufferFunctions.UnmapBuffer != nullptr
             && _pixelBufferFunctions.GetError != nullptr && _pixelBufferFunctions.GetIntegerv != nullptr
             && _pixelBufferFunctions.PixelStorei != nullptr && _pixelBufferFunctions.TexSubImage2D != nullptr;
+        if (!_pixelBufferUploadAvailable)
+        {
+            LOG_VERBOSE("OpenGL PBO uploads unavailable: one or more required GL entry points are missing");
+            return;
+        }
         if (_pixelBufferUploadAvailable)
         {
             while (_pixelBufferFunctions.GetError() != GL_NO_ERROR)
@@ -986,25 +1035,36 @@ private:
             GLint binding = 0;
             _pixelBufferFunctions.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &binding);
             _pixelBufferUploadAvailable = _pixelBufferFunctions.GetError() == GL_NO_ERROR;
+            if (!_pixelBufferUploadAvailable)
+                LOG_VERBOSE("OpenGL PBO uploads unavailable: pixel unpack buffers are unsupported");
         }
     }
 
     bool CopyBitsToTextureRectsPbo(SDL_Texture* texture, const PaletteIndex* src, int32_t srcPitch,
-        const std::vector<SDL_Rect>& rects, const uint32_t* palette)
+        const std::vector<SDL_Rect>& rects, const uint32_t* palette, const char*& failureReason)
     {
         const auto bufferSize = static_cast<uint64_t>(_width) * _height * sizeof(uint32_t);
         if (bufferSize > static_cast<uint64_t>(std::numeric_limits<GLsizeiptr>::max()))
+        {
+            failureReason = "buffer size exceeds GLsizeiptr";
             return false;
+        }
 
 #if SDL_VERSION_ATLEAST(2, 0, 10)
         if (SDL_RenderFlush(_sdlRenderer) < 0)
+        {
+            failureReason = "SDL_RenderFlush failed";
             return false;
+        }
 #endif
 
         float textureWidth = 1.0f;
         float textureHeight = 1.0f;
         if (SDL_GL_BindTexture(texture, &textureWidth, &textureHeight) < 0)
+        {
+            failureReason = "SDL_GL_BindTexture failed";
             return false;
+        }
 
         const auto& gl = _pixelBufferFunctions;
         if (_pixelUnpackBuffers[0] == 0 || _pixelUnpackBuffers[1] == 0 || _pixelUnpackBuffers[2] == 0)
@@ -1013,6 +1073,7 @@ private:
             if (_pixelUnpackBuffers[0] == 0 || _pixelUnpackBuffers[1] == 0 || _pixelUnpackBuffers[2] == 0)
             {
                 SDL_GL_UnbindTexture(texture);
+                failureReason = "glGenBuffers failed";
                 return false;
             }
         }
@@ -1047,6 +1108,7 @@ private:
         {
             gl.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(previousBuffer));
             SDL_GL_UnbindTexture(texture);
+            failureReason = "glMapBuffer returned null";
             return false;
         }
 
@@ -1062,6 +1124,7 @@ private:
         {
             gl.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(previousBuffer));
             SDL_GL_UnbindTexture(texture);
+            failureReason = "glUnmapBuffer reported corrupted storage";
             return false;
         }
 
@@ -1070,10 +1133,14 @@ private:
         gl.PixelStorei(GL_UNPACK_ROW_LENGTH, static_cast<GLint>(_width));
         gl.PixelStorei(GL_UNPACK_SKIP_ROWS, 0);
         gl.PixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        const auto uploadFormat = _screenTextureFormat->format == SDL_PIXELFORMAT_ARGB8888 ? GL_BGRA : GL_RGBA;
+        const auto uploadType = _screenTextureFormat->format == SDL_PIXELFORMAT_ARGB8888
+            ? GL_UNSIGNED_INT_8_8_8_8_REV
+            : GL_UNSIGNED_BYTE;
         for (const auto& rect : rects)
         {
             const auto offset = (static_cast<size_t>(rect.y) * _width + rect.x) * sizeof(uint32_t);
-            gl.TexSubImage2D(textureTarget, 0, rect.x, rect.y, rect.w, rect.h, GL_RGBA, GL_UNSIGNED_BYTE,
+            gl.TexSubImage2D(textureTarget, 0, rect.x, rect.y, rect.w, rect.h, uploadFormat, uploadType,
                 reinterpret_cast<const void*>(static_cast<uintptr_t>(offset)));
         }
         gl.PixelStorei(GL_UNPACK_ROW_LENGTH, previousRowLength);
