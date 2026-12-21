@@ -11,7 +11,6 @@
 
 #include "Location.hpp"
 
-#include <cassert>
 #include <cstdint>
 #include <vector>
 
@@ -27,19 +26,30 @@ public:
     explicit TilePointerIndex(const uint16_t mapSize, T* tileElements, size_t count)
     {
         MapSize = mapSize;
-        TilePointers.reserve(MapSize * MapSize);
+        TilePointers.resize(static_cast<size_t>(MapSize) * MapSize, nullptr);
 
         size_t index = 0;
+        size_t tileIndex = 0;
         for (size_t y = 0; y < MapSize; y++)
         {
             for (size_t x = 0; x < MapSize; x++)
             {
-                assert(index < count);
-                TilePointers.emplace_back(&tileElements[index]);
-                do
+                if (index >= count)
+                    return;
+
+                const auto firstElementIndex = index;
+                while (index < count && !tileElements[index].isLastForTile())
                 {
                     index++;
-                } while (!tileElements[index - 1].isLastForTile());
+                }
+
+                // A truncated or corrupt element list may not contain a tile terminator.
+                // Leave this and subsequent tiles empty instead of reading past the buffer.
+                if (index >= count)
+                    return;
+
+                TilePointers[tileIndex++] = &tileElements[firstElementIndex];
+                index++;
             }
         }
     }
