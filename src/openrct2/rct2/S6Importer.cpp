@@ -101,6 +101,7 @@ namespace OpenRCT2::RCT2
         s6.ScenarioSrand0 = ByteSwapBE(s6.ScenarioSrand0);
         s6.ScenarioSrand1 = ByteSwapBE(s6.ScenarioSrand1);
         s6.NextFreeTileElementPointerIndex = ByteSwapBE(s6.NextFreeTileElementPointerIndex);
+        s6.ParkName = ByteSwapBE(s6.ParkName);
         s6.ParkNameArgs = ByteSwapBE(s6.ParkNameArgs);
         s6.InitialCash = ByteSwapBE(s6.InitialCash);
         s6.CurrentLoan = ByteSwapBE(s6.CurrentLoan);
@@ -446,9 +447,9 @@ namespace OpenRCT2::RCT2
                 News::Item dst{};
                 dst.type = static_cast<News::ItemType>(src.Type);
                 dst.flags = src.Flags;
-                dst.assoc = src.Assoc;
-                dst.ticks = src.Ticks;
-                dst.monthYear = src.MonthYear;
+                dst.assoc = SWAP_IF_BE(src.Assoc);
+                dst.ticks = SWAP_IF_BE(src.Ticks);
+                dst.monthYear = SWAP_IF_BE(src.MonthYear);
                 dst.day = src.Day;
                 dst.text = ConvertFormattedStringToOpenRCT2(std::string_view(src.Text, sizeof(src.Text)));
 
@@ -622,7 +623,8 @@ namespace OpenRCT2::RCT2
             {
                 if (src.Time != 0)
                 {
-                    currentAwards.push_back(Award{ src.Time, static_cast<AwardType>(src.Type) });
+                    currentAwards.push_back(
+                        Award{ SWAP_IF_BE(src.Time), static_cast<AwardType>(SWAP_IF_BE(src.Type)) });
                 }
             }
 
@@ -2127,8 +2129,15 @@ namespace OpenRCT2::RCT2
     template<>
     void S6Importer::ImportEntity<::Vehicle>(GameState_t& gameState, const RCT12EntityBase& baseSrc)
     {
-        auto dst = gameState.entities.createEntityAt<::Vehicle>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         auto src = static_cast<const Vehicle*>(&baseSrc);
+        if (src->Ride >= std::size(_s6.Rides))
+        {
+            LOG_WARNING("Ignoring vehicle entity %u with invalid ride index %u in S6 file", baseSrc.EntityIndex,
+                src->Ride);
+            return;
+        }
+
+        auto dst = gameState.entities.createEntityAt<::Vehicle>(EntityId::FromUnderlying(baseSrc.EntityIndex));
         const auto& ride = _s6.Rides[src->Ride];
 
         ImportEntityCommonProperties(dst, src);
@@ -2235,7 +2244,7 @@ namespace OpenRCT2::RCT2
         dst->ride_subtype = RCTEntryIndexToOpenRCT2EntryIndex(src->RideSubtype);
         dst->seat_rotation = src->SeatRotation;
         dst->target_seat_rotation = src->TargetSeatRotation;
-        if (src->Flags & RCT12_ENTITY_FLAGS_IS_CRASHED_VEHICLE_ENTITY)
+        if (SWAP_IF_BE(src->Flags) & RCT12_ENTITY_FLAGS_IS_CRASHED_VEHICLE_ENTITY)
         {
             dst->flags.set(VehicleFlag::crashed);
         }
