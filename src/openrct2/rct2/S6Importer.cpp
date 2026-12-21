@@ -249,6 +249,7 @@ namespace OpenRCT2::RCT2
             IStream* stream, bool isScenario, bool skipObjectCheck = false, const u8string& path = {}) override
         {
             auto chunkReader = SawyerChunkReader(stream);
+            LOG_VERBOSE("S6 load: reading header");
             chunkReader.ReadChunk(&_s6.Header, sizeof(_s6.Header));
 #if RCT2_IS_BIG_ENDIAN
             swapS6Hdr(_s6.Header);
@@ -283,6 +284,7 @@ namespace OpenRCT2::RCT2
             }
 
             // Read packed objects
+            LOG_VERBOSE("S6 load: reading packed objects (%u)", _s6.Header.NumPackedObjects);
             // TODO try to contain this more and not store objects until later
             for (uint16_t i = 0; i < _s6.Header.NumPackedObjects; i++)
             {
@@ -306,6 +308,7 @@ namespace OpenRCT2::RCT2
             }
 
             chunkReader.ReadChunk(&_s6.Objects, sizeof(_s6.Objects));
+            LOG_VERBOSE("S6 load: reading park data");
 
             if (isScenario)
             {
@@ -323,7 +326,9 @@ namespace OpenRCT2::RCT2
             else
             {
                 chunkReader.ReadChunk(&_s6.ElapsedMonths, 16);
+                LOG_VERBOSE("S6 load: decoding main save chunk");
                 ReadChunk6(chunkReader, 488816);
+                LOG_VERBOSE("S6 load: decoded main save chunk");
             }
 
             _isScenario = isScenario;
@@ -332,6 +337,7 @@ namespace OpenRCT2::RCT2
             swapS6(_s6);
 #endif
 
+            LOG_VERBOSE("S6 load: decoded chunks; resolving required objects");
             return ParkLoadResult(GetRequiredObjects());
         }
 
@@ -462,6 +468,7 @@ namespace OpenRCT2::RCT2
 
         void Import(GameState_t& gameState) override
         {
+            LOG_VERBOSE("S6 import: initialise");
             Initialise(gameState);
 
             gameState.editorStep = _s6.Info.EditorStep;
@@ -489,10 +496,15 @@ namespace OpenRCT2::RCT2
 
             ScenarioRandSeed(_s6.ScenarioSrand0, _s6.ScenarioSrand1);
 
+            LOG_VERBOSE("S6 import: determine ride status");
             DetermineFlatRideStatus();
+            LOG_VERBOSE("S6 import: import tile elements");
             ImportTileElements(gameState);
+            LOG_VERBOSE("S6 import: import entities");
             ImportEntities(gameState);
+            LOG_VERBOSE("S6 import: convert peep animations");
             ConvertPeepAnimationTypeToObjects(gameState);
+            LOG_VERBOSE("S6 import: import park and ride data");
 
             auto& park = gameState.park;
 
@@ -621,10 +633,11 @@ namespace OpenRCT2::RCT2
             auto& currentAwards = park.currentAwards;
             for (auto& src : _s6.Awards)
             {
-                if (src.Time != 0)
+                const auto time = SWAP_IF_BE(src.Time);
+                if (time != 0)
                 {
                     currentAwards.push_back(
-                        Award{ SWAP_IF_BE(src.Time), static_cast<AwardType>(SWAP_IF_BE(src.Type)) });
+                        Award{ time, static_cast<AwardType>(SWAP_IF_BE(src.Type)) });
                 }
             }
 
@@ -683,6 +696,7 @@ namespace OpenRCT2::RCT2
             gCurrentRealTimeTicks = 0;
 
             ImportRides();
+            LOG_VERBOSE("S6 import: import map animations");
 
             gameState.savedView = ScreenCoordsXY{ _s6.SavedViewX, _s6.SavedViewY };
             gameState.savedViewZoom = ZoomLevel{ static_cast<int8_t>(_s6.SavedViewZoom) };
@@ -690,6 +704,7 @@ namespace OpenRCT2::RCT2
 
             ImportMapAnimations();
 
+            LOG_VERBOSE("S6 import: import ride ratings and measurements");
             ImportRideRatingsCalcData(gameState);
             ImportRideMeasurements();
             gameState.nextGuestNumber = _s6.NextGuestIndex;
@@ -745,6 +760,7 @@ namespace OpenRCT2::RCT2
 
             CheatsReset();
             ClearRestrictedScenery();
+            LOG_VERBOSE("S6 import: complete");
         }
 
         void AddDefaultEntries()

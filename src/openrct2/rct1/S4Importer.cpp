@@ -1228,9 +1228,9 @@ namespace OpenRCT2::RCT1
         void ImportRideMeasurement(RideMeasurement& dst, const RCT12RideMeasurement& src)
         {
             dst.flags.holder = src.Flags;
-            dst.last_use_tick = src.LastUseTick;
-            dst.num_items = src.NumItems;
-            dst.current_item = src.CurrentItem;
+            dst.last_use_tick = SWAP_IF_BE(src.LastUseTick);
+            dst.num_items = SWAP_IF_BE(src.NumItems);
+            dst.current_item = SWAP_IF_BE(src.CurrentItem);
             dst.vehicle_index = src.VehicleIndex;
             dst.current_station = StationIndex::FromUnderlying(src.CurrentStation);
             for (size_t i = 0; i < std::size(src.Velocity); i++)
@@ -1349,26 +1349,27 @@ namespace OpenRCT2::RCT1
 
             // Peep sprite bounds used to be set here. These are now set in a finishing step after loading peep anim objects.
 
-            dst->moveTo({ src->x, src->y, src->z });
+            dst->moveTo({ SWAP_IF_BE(src->x), SWAP_IF_BE(src->y), SWAP_IF_BE(src->z) });
 
             dst->orientation = src->EntityDirection;
 
             // Peep name
-            if (IsUserStringID(src->NameStringID))
+            const auto nameStringId = SWAP_IF_BE(src->NameStringID);
+            if (IsUserStringID(nameStringId))
             {
-                dst->setName(GetUserString(src->NameStringID));
+                dst->setName(GetUserString(nameStringId));
             }
 
             dst->state = static_cast<PeepState>(src->State);
             dst->subState = src->SubState;
-            dst->nextLoc = { src->NextX, src->NextY, src->NextZ * Limits::kCoordsZStep };
+            dst->nextLoc = { SWAP_IF_BE(src->NextX), SWAP_IF_BE(src->NextY), src->NextZ * Limits::kCoordsZStep };
             dst->nextFlags.holder = src->NextFlags;
             dst->var37 = src->Var37;
             dst->stepProgress = src->StepProgress;
             dst->tShirtColour = getColour(src->TshirtColour, _gameVersion);
             dst->trousersColour = getColour(src->TrousersColour, _gameVersion);
-            dst->destinationX = src->DestinationX;
-            dst->destinationY = src->DestinationY;
+            dst->destinationX = SWAP_IF_BE(src->DestinationX);
+            dst->destinationY = SWAP_IF_BE(src->DestinationY);
             dst->destinationTolerance = src->DestinationTolerance;
             dst->peepDirection = src->Direction;
             dst->energy = src->Energy;
@@ -1381,7 +1382,7 @@ namespace OpenRCT2::RCT1
             dst->currentCar = src->CurrentCar;
             dst->currentSeat = src->CurrentSeat;
             dst->interactionRideIndex = RCT12RideIdToOpenRCT2RideId(src->InteractionRideIndex);
-            dst->peepId = src->ID;
+            dst->peepId = SWAP_IF_BE(src->ID);
             dst->pathCheckOptimisation = 0;
             dst->peepFlags = {};
             dst->pathfindGoal.x = 0xFF;
@@ -1440,9 +1441,9 @@ namespace OpenRCT2::RCT1
             dst->spriteData.width = src->SpriteWidth;
             dst->spriteData.heightMin = src->SpriteHeightNegative;
             dst->spriteData.heightMax = src->SpriteHeightPositive;
-            dst->x = src->x;
-            dst->y = src->y;
-            dst->z = src->z;
+            dst->x = SWAP_IF_BE(src->x);
+            dst->y = SWAP_IF_BE(src->y);
+            dst->z = SWAP_IF_BE(src->z);
         }
 
         void ImportMapAnimations()
@@ -2225,15 +2226,16 @@ namespace OpenRCT2::RCT1
 
                 dst.type = static_cast<News::ItemType>(src.Type);
                 dst.flags = src.Flags;
-                dst.ticks = src.Ticks;
-                dst.monthYear = src.MonthYear;
+                dst.ticks = SWAP_IF_BE(src.Ticks);
+                dst.monthYear = SWAP_IF_BE(src.MonthYear);
                 dst.day = src.Day;
                 dst.text = ConvertFormattedStringToOpenRCT2(std::string_view(src.Text, sizeof(src.Text)));
 
                 if (dst.type == News::ItemType::research)
                 {
-                    uint8_t researchItem = src.Assoc & 0x000000FF;
-                    uint8_t researchType = (src.Assoc & 0x00FF0000) >> 16;
+                    const auto assoc = SWAP_IF_BE(src.Assoc);
+                    uint8_t researchItem = assoc & 0x000000FF;
+                    uint8_t researchType = (assoc & 0x00FF0000) >> 16;
 
                     ::ResearchItem tmpResearchItem = {};
                     ConvertResearchEntry(&tmpResearchItem, researchItem, researchType);
@@ -2241,7 +2243,7 @@ namespace OpenRCT2::RCT1
                 }
                 else
                 {
-                    dst.assoc = src.Assoc;
+                    dst.assoc = SWAP_IF_BE(src.Assoc);
                 }
 
                 output.emplace_back(dst);
@@ -2528,9 +2530,10 @@ namespace OpenRCT2::RCT1
                 dst->flags.set(BannerFlag::noEntry);
             }
 
-            if (IsUserStringID(src->StringID))
+            const auto stringId = SWAP_IF_BE(src->StringID);
+            if (IsUserStringID(stringId))
             {
-                dst->text = GetUserString(src->StringID);
+                dst->text = GetUserString(stringId);
             }
 
             dst->colour = getColour(src->Colour, _gameVersion);
@@ -2976,7 +2979,9 @@ namespace OpenRCT2::RCT1
         dst->spriteData.heightMax = src->SpriteHeightPositive;
         dst->orientation = src->EntityDirection;
 
-        dst->spriteData.spriteRect = ScreenRect(src->SpriteLeft, src->SpriteTop, src->SpriteRight, src->SpriteBottom);
+        dst->spriteData.spriteRect = ScreenRect(
+            SWAP_IF_BE(src->SpriteLeft), SWAP_IF_BE(src->SpriteTop), SWAP_IF_BE(src->SpriteRight),
+            SWAP_IF_BE(src->SpriteBottom));
 
         dst->mass = SWAP_IF_BE(src->Mass);
         dst->num_seats = src->NumSeats;
@@ -3058,11 +3063,11 @@ namespace OpenRCT2::RCT1
         dst->mini_golf_current_animation = MiniGolfAnimation(src->MiniGolfCurrentAnimation);
         dst->miniGolfFlags.holder = src->MiniGolfFlags;
 
-        dst->moveTo({ src->x, src->y, src->z });
+        dst->moveTo({ SWAP_IF_BE(src->x), SWAP_IF_BE(src->y), SWAP_IF_BE(src->z) });
 
         dst->num_peeps = src->NumPeeps;
         dst->next_free_seat = src->NextFreeSeat;
-        if (src->Flags & RCT12_ENTITY_FLAGS_IS_CRASHED_VEHICLE_ENTITY)
+        if (SWAP_IF_BE(src->Flags) & RCT12_ENTITY_FLAGS_IS_CRASHED_VEHICLE_ENTITY)
         {
             dst->flags.set(VehicleFlag::crashed);
         }
@@ -3112,18 +3117,18 @@ namespace OpenRCT2::RCT1
         dst->nauseaTolerance = static_cast<PeepNauseaTolerance>(src->NauseaTolerance);
         dst->guestTimeOnRide = src->TimeOnRide;
         dst->daysInQueue = src->DaysInQueue;
-        dst->cashInPocket = src->CashInPocket;
-        dst->cashSpent = src->CashSpent;
-        dst->parkEntryTime = src->ParkEntryTime;
+        dst->cashInPocket = SWAP_IF_BE(src->CashInPocket);
+        dst->cashSpent = SWAP_IF_BE(src->CashSpent);
+        dst->parkEntryTime = SWAP_IF_BE(src->ParkEntryTime);
         dst->guestNumRides = src->NumRides;
         dst->amountOfDrinks = src->NumDrinks;
         dst->amountOfFood = src->NumFood;
         dst->amountOfSouvenirs = src->NumSouvenirs;
-        dst->paidToEnter = src->PaidToEnter;
-        dst->paidOnRides = src->PaidOnRides;
-        dst->paidOnDrink = src->PaidOnDrink;
-        dst->paidOnFood = src->PaidOnFood;
-        dst->paidOnSouvenirs = src->PaidOnSouvenirs;
+        dst->paidToEnter = SWAP_IF_BE(src->PaidToEnter);
+        dst->paidOnRides = SWAP_IF_BE(src->PaidOnRides);
+        dst->paidOnDrink = SWAP_IF_BE(src->PaidOnDrink);
+        dst->paidOnFood = SWAP_IF_BE(src->PaidOnFood);
+        dst->paidOnSouvenirs = SWAP_IF_BE(src->PaidOnSouvenirs);
         dst->voucherRideId = RCT12RideIdToOpenRCT2RideId(src->VoucherArguments);
         dst->voucherType = src->VoucherType;
         dst->surroundingsThoughtTimeout = src->SurroundingsThoughtTimeout;
@@ -3150,10 +3155,10 @@ namespace OpenRCT2::RCT1
         }
 
         dst->previousRide = RCT12RideIdToOpenRCT2RideId(src->PreviousRide);
-        dst->previousRideTimeOut = src->PreviousRideTimeOut;
+        dst->previousRideTimeOut = SWAP_IF_BE(src->PreviousRideTimeOut);
         dst->guestHeadingToRideId = RCT12RideIdToOpenRCT2RideId(src->GuestHeadingToRideID);
         dst->guestIsLostCountdown = src->PeepIsLostCountdown;
-        dst->guestNextInQueue = EntityId::FromUnderlying(src->NextInQueue);
+        dst->guestNextInQueue = EntityId::FromUnderlying(SWAP_IF_BE(src->NextInQueue));
         // Guests' favourite ride was only saved in LL.
         // Set it to N/A if the save comes from the original or AA.
         if (_gameVersion == RCT1Version::loopyLandscapes)
@@ -3177,14 +3182,14 @@ namespace OpenRCT2::RCT1
         auto* src = static_cast<const Peep*>(&srcBase);
         ImportPeep(dst, src);
         dst->assignedStaffType = StaffType(src->StaffType);
-        dst->mechanicTimeSinceCall = src->MechanicTimeSinceCall;
-        dst->hireDate = src->ParkEntryTime;
+        dst->mechanicTimeSinceCall = SWAP_IF_BE(src->MechanicTimeSinceCall);
+        dst->hireDate = SWAP_IF_BE(src->ParkEntryTime);
         dst->staffOrders = src->StaffOrders;
         dst->staffMowingTimeout = src->StaffMowingTimeout;
-        dst->staffLawnsMown = src->PaidToEnter;
-        dst->staffGardensWatered = src->PaidOnRides;
-        dst->staffLitterSwept = src->PaidOnFood;
-        dst->staffBinsEmptied = src->PaidOnSouvenirs;
+        dst->staffLawnsMown = SWAP_IF_BE(src->PaidToEnter);
+        dst->staffGardensWatered = SWAP_IF_BE(src->PaidOnRides);
+        dst->staffLitterSwept = SWAP_IF_BE(src->PaidOnFood);
+        dst->staffBinsEmptied = SWAP_IF_BE(src->PaidOnSouvenirs);
 
         ImportStaffPatrolArea(dst, src->StaffID);
     }
