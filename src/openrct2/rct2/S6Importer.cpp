@@ -542,7 +542,7 @@ namespace OpenRCT2::RCT2
             {
                 for (size_t j = 0; j < Limits::kExpenditureTypeCount; j++)
                 {
-                    park.expenditureTable[i][j] = ToMoney64(_s6.ExpenditureTable[i][j]);
+                    park.expenditureTable[i][j] = ToMoney64(SWAP_IF_BE(_s6.ExpenditureTable[i][j]));
                 }
             }
 
@@ -618,9 +618,9 @@ namespace OpenRCT2::RCT2
 
             for (size_t i = 0; i < Limits::kFinanceGraphSize; i++)
             {
-                park.cashHistory[i] = ToMoney64(_s6.BalanceHistory[i]);
-                park.weeklyProfitHistory[i] = ToMoney64(_s6.WeeklyProfitHistory[i]);
-                park.valueHistory[i] = ToMoney64(_s6.ParkValueHistory[i]);
+                park.cashHistory[i] = ToMoney64(SWAP_IF_BE(_s6.BalanceHistory[i]));
+                park.weeklyProfitHistory[i] = ToMoney64(SWAP_IF_BE(_s6.WeeklyProfitHistory[i]));
+                park.valueHistory[i] = ToMoney64(SWAP_IF_BE(_s6.ParkValueHistory[i]));
             }
 
             gameState.scenarioCompletedCompanyValue = RCT12CompletedCompanyValueToOpenRCT2(_s6.CompletedCompanyValue);

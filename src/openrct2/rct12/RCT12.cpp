@@ -334,12 +334,12 @@ bool RCT12SmallSceneryElement::NeedsSupports() const
 
 uint32_t RCT12LargeSceneryElement::GetEntryIndex() const
 {
-    return EntryIndex & kRCT12TileElementLargeTypeMask;
+    return SWAP_IF_BE(EntryIndex) & kRCT12TileElementLargeTypeMask;
 }
 
 uint16_t RCT12LargeSceneryElement::GetSequenceIndex() const
 {
-    return (EntryIndex >> 10);
+    return SWAP_IF_BE(EntryIndex) >> 10;
 }
 Drawing::Colour RCT12LargeSceneryElement::GetPrimaryColour() const
 {
