@@ -326,6 +326,7 @@ namespace OpenRCT2::RCT2
             else
             {
                 chunkReader.ReadChunk(&_s6.ElapsedMonths, 16);
+                chunkReader.ReadChunk(&_s6.TileElements, sizeof(_s6.TileElements));
                 LOG_VERBOSE("S6 load: decoding main save chunk");
                 ReadChunk6(chunkReader, 488816);
                 LOG_VERBOSE("S6 load: decoded main save chunk");
